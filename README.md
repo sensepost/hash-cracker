@@ -371,11 +371,12 @@ HASH_CRACKER_CONFIG=/path/to/beta.conf ./hash-cracker.sh --job 23
 
 Enter a single inline mask using the standard Hashcat placeholders. Use at
 least one custom slot (`?1` through `?8`). Enter a token-file path for each slot
-at its prompt, in slot order. Paths can be absolute or relative to the working
-directory. Paste paths and masks as text without shell quotes, even when they
-contain spaces. Each line of the file is one token. For example, put `é` and
-`👩‍💻` on separate lines and use `?1?d` to match a synthetic plaintext such as
-`👩‍💻7`. Hashcat also ships ready-made files such as `tokensets/emoji.tokenset`.
+at its prompt, in slot order. Relative paths are resolved from the directory
+where you ran hash-cracker. Paste paths and masks as text without shell quotes,
+even when they contain spaces. Each line of the file is one token. For example,
+put `é` and `👩‍💻` on separate lines and use `?1?d` to match a synthetic plaintext
+such as `👩‍💻7`. To use a token set shipped with Hashcat, enter its full path under
+the Hashcat installation, for example `/opt/hashcat/tokensets/emoji.tokenset`.
 
 Increment is off by default. Enabling it tries shorter prefixes in mask-position
 order, starting with one position. A custom token occupies one position even
