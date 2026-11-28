@@ -293,7 +293,7 @@ By default, `hash-cracker` enables optimized kernels, enables loopback, disables
 - `--stats-debug` - print whether stats refresh used incremental update or full recount
 - `--stats-export [PATH]`, `--stats-export=PATH` - export machine-readable session stats JSON to `PATH`
 - `--stats-export-scope [latest|all]`, `--stats-export-scope=...` - export latest snapshot only (`latest`, default) or include all parsed entries from `logs/session-*.log` (`all`)
-- `--job [ID]`, `--job=ID` - run one menu option and exit (supports `1-23` and `99`; prompting jobs require a terminal)
+- `--job [ID]`, `--job=ID` - run one menu option and exit. Supports `1-23` and `99`. Prompting jobs require a terminal.
 - `--list-jobs` - print available job IDs and exit
 - `--preset [NAME]`, `--preset=NAME` - run a built-in non-interactive job preset and exit
 - `--list-presets` - print available built-in presets and exit
@@ -361,9 +361,13 @@ Modes. The beta test baseline is `8.0.0-259-g398115e`. Stable Hashcat `v8.0.0`
 supports the existing jobs and predates Token Mask. Install the
 [Hashcat beta](https://hashcat.net/beta/) with its runtime files and set
 `HASHCAT=("/path/to/hashcat-beta/hashcat.bin")` in a separate copy of your config.
-Run `HASH_CRACKER_CONFIG=/path/to/beta.conf ./hash-cracker.sh --doctor` to check
-availability, or use `--job 23` from a terminal to start the job. Use an isolated
-hashlist and potfile when testing.
+Use an isolated hashlist and potfile when testing. From a terminal, check
+availability and start the job with the same beta config:
+
+```bash
+HASH_CRACKER_CONFIG=/path/to/beta.conf ./hash-cracker.sh --doctor
+HASH_CRACKER_CONFIG=/path/to/beta.conf ./hash-cracker.sh --job 23
+```
 
 Enter a single inline mask using the standard Hashcat placeholders. Use at
 least one custom slot (`?1` through `?8`). Enter a token-file path for each slot
