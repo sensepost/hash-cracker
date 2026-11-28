@@ -1886,7 +1886,7 @@ run_case single_job_prompting bash -lc "./hash-cracker.sh --dry-run --job 8"
 assert_rc_eq 1
 assert_contains "requires interactive input and cannot run in non-interactive --job mode"
 
-for PROMPTING_JOB in 2 3 4 5 6 7 8 15 17 18 20 21 22; do
+for PROMPTING_JOB in 2 3 4 5 6 7 8 15 17 18 20 21 22 23; do
     run_case "single_job_prompting_${PROMPTING_JOB}" bash -lc "./hash-cracker.sh --dry-run --job '$PROMPTING_JOB'"
     assert_rc_eq 1
     assert_contains "Job $PROMPTING_JOB requires interactive input and cannot run in non-interactive --job mode"
@@ -1898,6 +1898,170 @@ assert_rc_eq 0
 assert_contains "Wordlist 1: $TMP_DIR/wordlist.txt"
 assert_contains "Wordlist 2: $TMP_DIR/wordlist2.txt"
 assert_contains "Combinator processing done"
+
+echo "[smoke] Token Mask dispatch, arguments, and compatibility"
+TOKEN_HASHCAT="$TMP_DIR/fake token hashcat"
+TOKEN_FILE="$TMP_DIR/"'-set [$] ó.txt '
+TOKEN_FILE_8="$TMP_DIR/second token set"
+TOKEN_FILE_RELATIVE="$(python3 -c 'import os, sys; print(os.path.relpath(sys.argv[1]))' "$TOKEN_FILE")"
+export TOKEN_CALLS="$TMP_DIR/token-calls"
+export TOKEN_ARGV="$TMP_DIR/token-argv"
+printf 'é\n👩‍💻\n' >"$TOKEN_FILE"
+printf 'ß\n' >"$TOKEN_FILE_8"
+printf 'HASHCAT=(%q)\n' "$TOKEN_HASHCAT" >>"$CONFIG_PATH"
+
+cat >"$TOKEN_HASHCAT" <<'EOF'
+#!/usr/bin/env bash
+if [ "$#" -eq 1 ] && [ "$1" = --help ]; then
+    printf 'help\n' >>"$TOKEN_CALLS"
+    if [ "$TOKEN_HELP_KIND" = malformed ]; then
+        exit 0
+    fi
+    printf '%s\n' '- [ Attack Modes ] -' '  0 | Straight'
+    if [ "$TOKEN_HELP_KIND" = old ]; then
+        printf '%s\n' '  3 | Brute-force' '- [ Built-in Charsets ] -'
+    fi
+    printf ' 13 | Token Mask, each position draws a whole token from its charset\n'
+    exit "${TOKEN_HELP_RC:-0}"
+fi
+printf 'attack\n' >>"$TOKEN_CALLS"
+printf '%s\0' "$@" >"$TOKEN_ARGV"
+exit "${TOKEN_ATTACK_RC:-0}"
+EOF
+chmod +x "$TOKEN_HASHCAT"
+
+token_mask_tty() {
+    printf '%s' "$1" | timeout 15 script -qefc "$2" /dev/null
+}
+
+: >"$TOKEN_CALLS"
+TOKEN_MASK=' λ??2???8?1?1 '
+printf -v TOKEN_INPUT '%s\n' "$TOKEN_MASK" "$TOKEN_FILE_RELATIVE" "$TOKEN_FILE_8" 'yes' 'y'
+run_case token_mask_tty token_mask_tty "$TOKEN_INPUT" './hash-cracker.sh --job 23'
+assert_rc_eq 0
+assert_contains "Choose y or n for increment."
+assert_contains "Job 23 (Token Mask) completed in"
+if [ "$(cat "$TOKEN_CALLS")" != $'help\nattack' ] \
+    || ! python3 - "$TOKEN_ARGV" "$PWD/$TOKEN_FILE_RELATIVE" "$TOKEN_FILE_8" "$TOKEN_MASK" "$TMP_DIR" <<'PY'; then
+import os
+from pathlib import Path
+import sys
+
+argv_file, slot1, slot8, mask, tmp = sys.argv[1:]
+args = Path(argv_file).read_bytes().split(b'\0')[:-1]
+expected = [
+    '--bitmap-max=24', '-d', '1', '--hwmon-disable',
+    f'--potfile-path={tmp}/hash-cracker.pot', '-m1000', f'{tmp}/input',
+    '-a', '13', '-1', slot1, '-8', slot8, '--increment', '--', mask,
+]
+assert args == list(map(os.fsencode, expected)), args
+PY
+    fail_with_log "Token Mask arguments or command count differed" "$LAST_LOG"
+fi
+
+: >"$TOKEN_CALLS"
+run_case token_mask_discovery ./hash-cracker.sh --list-jobs
+assert_rc_eq 0
+assert_contains '23. Token Mask'
+run_case token_mask_module_info ./hash-cracker.sh --module-info
+assert_rc_eq 0
+assert_contains '23. Token Mask'
+run_case token_mask_dry_doctor ./hash-cracker.sh --doctor --dry-run
+assert_contains 'capability check skipped (dry-run mode)'
+printf -v TOKEN_INPUT '%s\n' '23' '--?1' "$TOKEN_FILE" '' '0'
+run_case token_mask_menu_dry_run token_mask_tty "$TOKEN_INPUT" './hash-cracker.sh --dry-run'
+assert_rc_eq 0
+assert_contains '0-23,99'
+assert_contains ' -a 13 -1 '
+assert_contains ' -- --\?1'
+assert_not_contains ' --increment'
+run_case token_mask_pipe bash -c "printf '23\n0\n' | ./hash-cracker.sh"
+assert_rc_eq 0
+assert_contains 'Job 23 (Token Mask) requires an interactive terminal.'
+if [ -s "$TOKEN_CALLS" ]; then
+    fail_with_log "Discovery, dry run or piped selection invoked Hashcat" "$TOKEN_CALLS"
+fi
+
+run_case token_mask_doctor ./hash-cracker.sh --doctor
+TOKEN_DOCTOR_RC="$LAST_RC"
+assert_contains 'Option 23 (Token Mask): available.'
+TOKEN_HELP_KIND=old run_case token_mask_doctor_old ./hash-cracker.sh --self-test
+assert_rc_eq "$TOKEN_DOCTOR_RC"
+assert_contains 'Option 23 (Token Mask): optional capability unavailable.'
+assert_not_contains 'Option 23 (Token Mask): missing dependency'
+
+for TOKEN_HELP_SCENARIO in old malformed supported; do
+    : >"$TOKEN_CALLS"
+    TOKEN_SCENARIO_RC=0
+    if [ "$TOKEN_HELP_SCENARIO" = supported ]; then TOKEN_SCENARIO_RC=17; fi
+    TOKEN_HELP_KIND="$TOKEN_HELP_SCENARIO" TOKEN_HELP_RC="$TOKEN_SCENARIO_RC" \
+        run_case "token_mask_help_$TOKEN_HELP_SCENARIO" token_mask_tty '' './hash-cracker.sh --job=23'
+    assert_rc_eq 1
+    if [ "$TOKEN_HELP_SCENARIO" = old ]; then
+        assert_contains 'does not support Token Mask (-a 13)'
+    else
+        assert_contains 'Unable to inspect Hashcat help for Token Mask'
+    fi
+    assert_not_contains 'Token mask (use'
+    if [ "$(cat "$TOKEN_CALLS")" != help ]; then
+        fail_with_log "A missing or unreadable capability did not stop the job" "$TOKEN_CALLS"
+    fi
+done
+
+: >"$TOKEN_CALLS"
+run_case token_mask_empty token_mask_tty $'\n' './hash-cracker.sh --job=23'
+assert_rc_eq 1
+assert_contains 'Enter a Token Mask'
+run_case token_mask_no_slot token_mask_tty $'??1?d\n' './hash-cracker.sh --job=23'
+assert_rc_eq 1
+assert_contains 'Include at least one custom slot'
+run_case token_mask_no_file token_mask_tty $'?1\n\n' './hash-cracker.sh --job=23'
+assert_rc_eq 1
+assert_contains 'Select a token file for ?1'
+run_case token_mask_eof token_mask_tty $'?1\n\004' './hash-cracker.sh --job=23'
+assert_rc_eq 1
+assert_contains 'Unable to read interactive input'
+touch "$TMP_DIR/empty-token-file"
+printf 'é\n' >"$TMP_DIR/unreadable-token-file"
+chmod 000 "$TMP_DIR/unreadable-token-file"
+TOKEN_BAD_FILES=("$TMP_DIR/missing-token-file" "$TMP_DIR/empty-token-file" "$TMP_DIR")
+if [ ! -r "$TMP_DIR/unreadable-token-file" ]; then
+    TOKEN_BAD_FILES+=("$TMP_DIR/unreadable-token-file")
+fi
+for TOKEN_BAD_PATH in "${TOKEN_BAD_FILES[@]}"; do
+    printf -v TOKEN_INPUT '%s\n' '?1' "$TOKEN_BAD_PATH"
+    run_case token_mask_bad_file token_mask_tty "$TOKEN_INPUT" './hash-cracker.sh --job=23'
+    assert_rc_eq 1
+    assert_contains 'must be a readable, nonempty regular file'
+done
+
+token_mask_interrupt() {
+    local transcript="$TMP_DIR/token-interrupt"
+    {
+        printf '%s\n' '?1' "$TOKEN_FILE"
+        for ((attempt = 0; attempt < 100; attempt++)); do
+            if grep -Fq 'Enable increment by mask positions?' "$transcript" 2>/dev/null; then
+                printf '\003'
+                break
+            fi
+            sleep 0.05
+        done
+    } | timeout 10 script -qefc './hash-cracker.sh --job=23' "$transcript"
+}
+run_case token_mask_cancel token_mask_interrupt
+assert_rc_eq 130
+if [ ! -s "$TOKEN_FILE" ] || grep -Fxq attack "$TOKEN_CALLS"; then
+    fail_with_log "Invalid or cancelled input launched Hashcat or removed the token file" "$LAST_LOG"
+fi
+
+printf -v TOKEN_INPUT '%s\n' '?1' "$TOKEN_FILE" 'n'
+TOKEN_ATTACK_RC=1 run_case token_mask_exhausted token_mask_tty "$TOKEN_INPUT" './hash-cracker.sh --job=23'
+assert_rc_eq 0
+assert_contains 'Hashcat attack exhausted its candidates.'
+TOKEN_ATTACK_RC=255 run_case token_mask_native_failure token_mask_tty "$TOKEN_INPUT" './hash-cracker.sh --job=23'
+assert_rc_eq 255
+assert_contains 'hashcat command failed with exit code 255'
+restore_config
 
 echo "[smoke] invalid option recovers back to menu"
 run_case invalid_option bash -lc "printf '999\n0\n' | ./hash-cracker.sh --dry-run"
@@ -2028,6 +2192,8 @@ echo "[smoke] dry-run pack mask path uses python3"
 run_case pack_mask_python3 bash -lc "printf '13\n0\n' | ./hash-cracker.sh --dry-run"
 assert_rc_eq 0
 assert_contains "would run python3 statsgen/maskgen to produce"
+assert_contains " -O "
+assert_contains " -a 3 "
 assert_contains "PACK mask processing done"
 
 echo "[smoke] dry-run pack rule path uses python3"
@@ -2100,6 +2266,8 @@ assert_contains "Stacking with light rules done"
 run_case processor_21 bash -lc "printf '21\n2\nn\n0\n' | ./hash-cracker.sh --dry-run"
 assert_rc_eq 0
 assert_contains "Custom Brute Force Processing Done"
+assert_contains " -O "
+assert_contains " -a3 "
 
 run_case processor_22 bash -lc "printf '22\n$TMP_DIR\n0\n' | ./hash-cracker.sh --dry-run"
 assert_rc_eq 0

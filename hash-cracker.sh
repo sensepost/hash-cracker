@@ -127,6 +127,7 @@ function menu_entries() {
 20|Stacker|scripts/processors/20-stacker.sh
 21|Custom brute force|scripts/processors/21-custom-brute-force.sh
 22|Directory of word lists plain and then with buka_400k|scripts/processors/22-multiple-wordlists-buka.sh
+23|Token Mask|scripts/processors/23-token-mask.sh
 EOF
 }
 
@@ -334,6 +335,44 @@ function markov_helper_path() {
     fi
 }
 
+function check_token_mask_dependency() {
+    local optional="${1:-false}"
+    local hashcat_help unavailable
+    local fix='set HASHCAT in the selected config to an executable that lists Token Mask (-a 13).'
+
+    if dry_run_enabled; then
+        if [ "$optional" = true ]; then
+            status_heading 'Option 23 (Token Mask): capability check skipped (dry-run mode).'
+        fi
+        return 0
+    fi
+
+    unavailable="Unable to inspect Hashcat help for Token Mask: $HASHCAT_BIN"
+    if hashcat_help=$(LC_ALL=C "$HASHCAT_BIN" --help 2>&1); then
+        if awk '
+            /^[[:space:]]*- \[ Attack Modes \] -/ { in_modes = 1; next }
+            /^[[:space:]]*- \[/ { in_modes = 0 }
+            in_modes && /^[[:space:]]*[0-9]+[[:space:]]*\|/ { has_modes = 1 }
+            in_modes && /^[[:space:]]*13[[:space:]]*\|[[:space:]]*Token Mask([[:space:],]|$)/ { found = 1 }
+            END { exit (found ? 0 : (has_modes ? 1 : 2)) }
+        ' <<<"$hashcat_help"; then
+            if [ "$optional" = true ]; then
+                status_ok 'Option 23 (Token Mask): available.'
+            fi
+            return 0
+        elif [ "$?" -eq 1 ]; then
+            unavailable="The configured Hashcat does not support Token Mask (-a 13): $HASHCAT_BIN"
+        fi
+    fi
+
+    if [ "$optional" = true ]; then
+        status_heading "Option 23 (Token Mask): optional capability unavailable. $unavailable"
+        status_heading "    To enable: $fix"
+        return 0
+    fi
+    dependency_fail "$unavailable" "$fix"
+}
+
 function check_job_dependencies() {
     local selected="$1"
     local common_substr_bin
@@ -416,6 +455,9 @@ function check_job_dependencies() {
                     "install CeWL (e.g. 'brew install cewl' or 'sudo apt install cewl') or provide executable at scripts/extensions/cewl/cewl.rb."
                 return 1
             fi
+            ;;
+        23)
+            check_token_mask_dependency || return 1
             ;;
     esac
 
@@ -2019,6 +2061,10 @@ function run_self_test() {
 
     echo -e "\nJob-specific checks:"
     while IFS='|' read -r option_id option_text processor; do
+        if [ "$option_id" = 23 ]; then
+            check_token_mask_dependency true
+            continue
+        fi
         if check_job_dependencies "$option_id"; then
             status_ok "Option $option_id ($option_text): OK"
         else
@@ -2059,7 +2105,7 @@ function run_single_job_mode() {
     fi
 
     case "$selected" in
-        2 | 3 | 4 | 5 | 6 | 7 | 8 | 15 | 17 | 18 | 20 | 21 | 22)
+        2 | 3 | 4 | 5 | 6 | 7 | 8 | 15 | 17 | 18 | 20 | 21 | 22 | 23)
             if [ ! -t 0 ]; then
                 status_error "Job $selected requires interactive input and cannot run in non-interactive --job mode."
                 status_heading "Use --list-jobs and choose a non-prompting job, or run interactively."
@@ -2211,9 +2257,9 @@ function menu() {
         fi
 
         if [ "$DRYRUN" = ' ' ]; then
-            menu_prompt="Select job [0-22,99] or type exit [DRY-RUN MODE]: "
+            menu_prompt="Select job [0-23,99] or type exit [DRY-RUN MODE]: "
         else
-            menu_prompt="Select job [0-22,99] or type exit: "
+            menu_prompt="Select job [0-23,99] or type exit: "
         fi
 
         if ! read -r -p "$menu_prompt" START; then
@@ -2240,6 +2286,11 @@ function menu() {
 
         if ! job_text="$(job_text_by_id "$START")"; then
             echo -e "Not valid, try again\n"
+            continue
+        fi
+
+        if [ "$START" = 23 ] && [ ! -t 0 ]; then
+            status_error 'Job 23 (Token Mask) requires an interactive terminal.'
             continue
         fi
 

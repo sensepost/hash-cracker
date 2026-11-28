@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+
+- Added interactive Token Mask job 23 for file-backed UTF-8 token sets on
+  Hashcat builds that support native attack mode 13. The doctor reports mode
+  availability as an optional capability. (#118)
+
 ## v6.15.2 - Binary Plaintext Handling
 
 ### Fixed

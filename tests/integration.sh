@@ -17,6 +17,7 @@ fi
 
 INTEGRATION_DEVICE="${HASHCAT_INTEGRATION_DEVICE:-1}"
 REQUIRE_GPU="${HASHCAT_INTEGRATION_REQUIRE_GPU:-0}"
+TEST_TOKEN_MASK="${HASHCAT_INTEGRATION_TOKEN_MASK:-0}"
 case "$REQUIRE_GPU" in
     0 | 1) ;;
     *)
@@ -24,11 +25,18 @@ case "$REQUIRE_GPU" in
         exit 1
         ;;
 esac
+case "$TEST_TOKEN_MASK" in
+    0 | 1) ;;
+    *)
+        echo "[integration] HASHCAT_INTEGRATION_TOKEN_MASK must be 0 or 1." >&2
+        exit 1
+        ;;
+esac
 
-HASHCAT_VERSION="$($HASHCAT_BIN --version 2>&1 | head -n 1)"
+HASHCAT_VERSION="$("$HASHCAT_BIN" --version 2>&1 | head -n 1)"
 echo "[integration] $HASHCAT_VERSION"
 
-HASHCAT_INFO="$($HASHCAT_BIN -I 2>&1)" || {
+HASHCAT_INFO="$("$HASHCAT_BIN" -I 2>&1)" || {
     echo "[integration] Hashcat backend discovery failed." >&2
     printf '%s\n' "$HASHCAT_INFO" >&2
     exit 1
@@ -39,8 +47,27 @@ if ! command -v script >/dev/null 2>&1; then
     exit 1
 fi
 
-if [ "$REQUIRE_GPU" = '1' ] && ! grep -Eq 'Type[. ]*:[[:space:]]+GPU' <<<"$HASHCAT_INFO"; then
+if [ "$REQUIRE_GPU" = '1' ] && [ "$TEST_TOKEN_MASK" = '0' ] && ! grep -Eq 'Type[. ]*:[[:space:]]+GPU' <<<"$HASHCAT_INFO"; then
     echo "[integration] a GPU backend is required for this run, but Hashcat reported none." >&2
+    printf '%s\n' "$HASHCAT_INFO" >&2
+    exit 1
+fi
+if [ "$REQUIRE_GPU" = '1' ] && [ "$TEST_TOKEN_MASK" = '1' ] && ! awk -v devices="$INTEGRATION_DEVICE" '
+    /^[[:space:]]*[[:alpha:]].* Info:/ { gpu_backend = ($1 == "CUDA" || $1 == "HIP") }
+    /^[[:space:]]*Backend Device ID #[0-9]+/ {
+        id = substr($4, 2) + 0
+        if (gpu_backend) gpus[id] = 1
+    }
+    /^[[:space:]]*Type[. ]*:[[:space:]]+GPU/ { gpus[id] = 1 }
+    END {
+        count = split(devices, selected, ",")
+        if (!count) exit 1
+        for (i = 1; i <= count; i++) {
+            if (!gpus[selected[i] + 0]) exit 1
+        }
+    }
+' <<<"$HASHCAT_INFO"; then
+    echo "[integration] select only GPU device IDs for the Token Mask GPU check." >&2
     printf '%s\n' "$HASHCAT_INFO" >&2
     exit 1
 fi
@@ -71,6 +98,7 @@ printf 'word\n' >"$WORDLIST2"
 
 {
     printf '%s\n' '#!/usr/bin/env bash' 'set -euo pipefail'
+    printf 'if [ "$#" -eq 1 ] && [ "$1" = --help ]; then exec %q "$@"; fi\n' "$HASHCAT_BIN"
     printf 'COUNTER_FILE=%q\n' "$SESSION_COUNTER"
     printf '%s\n' 'counter=0' 'if [ -s "$COUNTER_FILE" ]; then read -r counter <"$COUNTER_FILE"; fi'
     printf '%s\n' 'counter=$((counter + 1))' 'printf "%s\\n" "$counter" >"$COUNTER_FILE"'
@@ -174,4 +202,66 @@ assert_cracked combinator "$COMBINATOR_HASH" passwordword
 
 echo "[integration] real Hashcat mask, wordlist/rules, hybrid, and combinator executions passed"
 
-python3 tests/integration_campaign.py "$HASHCAT_BIN"
+if [ "$TEST_TOKEN_MASK" = '1' ]; then
+    assert_token_recovered() {
+        local name="$1" hash="$2" plaintext="$3" recovered
+        if ! recovered=$(grep -F -- "$hash:" "$POTFILE" | python3 scripts/plaintexts.py) \
+            || [ "$recovered" != "$plaintext" ]; then
+            echo "[integration] $name did not recover the expected plaintext bytes." >&2
+            cat "$TMP_DIR/$name.log" "$POTFILE" >&2
+            exit 1
+        fi
+    }
+
+    TOKEN_FILE="$INPUT_DIR/-custom tokens.txt"
+    printf '%s\n' 'é' 'é:' '👩‍💻' >"$TOKEN_FILE"
+    printf -v TOKEN_COMMAND 'env HOME=%q HASH_CRACKER_CONFIG=%q SESSION_LOG_DIR=%q NO_COLOR=1 ./hash-cracker.sh --job=23' \
+        "$TMP_DIR/home" "$CONFIG_PATH" "$LOG_DIR"
+
+    TOKEN_HASH='c087a2f7d435c47495cf528032cd99c4'
+    printf -v TOKEN_INPUT '%s\n' '--?1?1' "$TOKEN_FILE" ''
+    set_hash_case "$TOKEN_HASH"
+    run_hash_cracker token-mask-fixed "$TOKEN_INPUT" "$TOKEN_COMMAND"
+    assert_token_recovered token-mask-fixed "$TOKEN_HASH" '--é:👩‍💻'
+    if [ "$REQUIRE_GPU" = '1' ] && ! grep -Fq 'tokenmask: device engine, 1 mask(s), about ' "$TMP_DIR/token-mask-fixed.log"; then
+        echo "[integration] Token Mask did not use the device engine to expand tokens." >&2
+        cat "$TMP_DIR/token-mask-fixed.log" >&2
+        exit 1
+    fi
+
+    TOKENSETS_DIR="${HASHCAT_INTEGRATION_TOKENSETS:-$(dirname "$HASHCAT_BIN")/tokensets}"
+    EMOJI_FILE="$TOKENSETS_DIR/emoji.tokenset"
+    if [ ! -r "$EMOJI_FILE" ]; then
+        echo "[integration] upstream emoji.tokenset is required; set HASHCAT_INTEGRATION_TOKENSETS to its directory." >&2
+        exit 1
+    fi
+    EMOJI_HASH='84ac9c9c7585b83c022aeeb19bfe017a'
+    set_hash_case "$EMOJI_HASH"
+    printf -v TOKEN_INPUT '%s\n' '?1?d' "$EMOJI_FILE" 'n'
+    run_hash_cracker token-mask-exhausted "$TOKEN_INPUT" "$TOKEN_COMMAND"
+    if [ -s "$POTFILE" ] || ! grep -Fq 'Hashcat attack exhausted its candidates.' "$TMP_DIR/token-mask-exhausted.log"; then
+        echo "[integration] fixed-length Token Mask did not exhaust without a match." >&2
+        cat "$TMP_DIR/token-mask-exhausted.log" "$POTFILE" >&2
+        exit 1
+    fi
+
+    set_hash_case "$EMOJI_HASH"
+    printf -v TOKEN_INPUT '%s\n' '?1?d' "$EMOJI_FILE" 'y'
+    run_hash_cracker token-mask-increment "$TOKEN_INPUT" "$TOKEN_COMMAND"
+    assert_token_recovered token-mask-increment "$EMOJI_HASH" '👩‍💻'
+
+    printf 'HASHTYPE=500\n' >>"$CONFIG_PATH"
+    HOST_HASH='$1$tokentes$jBrfcZvvqyGJa8ILuoy9e0'
+    set_hash_case "$HOST_HASH"
+    printf -v TOKEN_INPUT '%s\n' '?1' "$TOKEN_FILE" 'n'
+    run_hash_cracker token-mask-host "$TOKEN_INPUT" "$TOKEN_COMMAND"
+    assert_token_recovered token-mask-host "$HOST_HASH" 'é'
+    if ! grep -Fq 'tokenmask: host engine' "$TMP_DIR/token-mask-host.log"; then
+        echo "[integration] Token Mask did not report the host engine for the slow mode." >&2
+        cat "$TMP_DIR/token-mask-host.log" >&2
+        exit 1
+    fi
+    echo "[integration] real Hashcat Token Mask fixed-length, exhaustion, increment and host-engine checks passed"
+else
+    python3 tests/integration_campaign.py "$HASHCAT_BIN"
+fi
