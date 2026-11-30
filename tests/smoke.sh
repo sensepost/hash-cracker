@@ -2009,9 +2009,12 @@ for TOKEN_HELP_SCENARIO in old malformed supported; do
 done
 
 : >"$TOKEN_CALLS"
-run_case token_mask_empty token_mask_tty $'\n' './hash-cracker.sh --job=23'
-assert_rc_eq 1
-assert_contains 'Enter a Token Mask'
+run_case token_mask_demo token_mask_tty $'\n' './hash-cracker.sh --job=23'
+assert_rc_eq 0
+assert_contains 'Demo: one entry from the bundled token set followed by one digit.'
+printf '%s\0' --stdout --quiet --restore-disable --logfile-disable -a 13 -1 \
+    "$PWD/examples/token-mask.tokenset" -- '?1?d' | cmp - "$TOKEN_ARGV"
+: >"$TOKEN_CALLS"
 run_case token_mask_no_slot token_mask_tty $'??1?d\n' './hash-cracker.sh --job=23'
 assert_rc_eq 1
 assert_contains 'Include at least one custom slot'

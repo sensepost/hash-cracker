@@ -3,12 +3,18 @@
 trap 'processor_interrupt' INT TERM
 processor_bootstrap
 
-if ! IFS= read_prompt 'Token mask (use ?1 through ?8 for token files): ' TOKEN_MASK; then
+if ! IFS= read_prompt 'Token mask (use ?1 through ?8 for token files, or press Enter for the demo): ' TOKEN_MASK; then
     exit 1
 fi
 if [ -z "$TOKEN_MASK" ]; then
-    status_error 'Enter a Token Mask with at least one custom slot (?1 through ?8).'
-    exit 1
+    TOKEN_MASK_FILE="$PWD/examples/token-mask.tokenset"
+    if [ ! -f "$TOKEN_MASK_FILE" ] || [ ! -r "$TOKEN_MASK_FILE" ] || [ ! -s "$TOKEN_MASK_FILE" ]; then
+        status_error "Unable to read the bundled token set: $TOKEN_MASK_FILE"
+        exit 1
+    fi
+    status_heading 'Demo: one entry from the bundled token set followed by one digit.'
+    "$HASHCAT" --stdout --quiet --restore-disable --logfile-disable -a 13 -1 "$TOKEN_MASK_FILE" -- '?1?d'
+    exit $?
 fi
 
 # Consume ?? as one literal so it cannot be mistaken for a custom slot.
