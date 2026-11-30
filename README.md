@@ -265,10 +265,10 @@ CI contract. The dispatch form defaults to GPU validation; selecting `0` for
 `require_gpu` validates the same cases on a CPU OpenCL backend when the runner
 provides one. Selecting `1` for `token_mask` runs the interactive cases and
 the Token Mask cases. The default selection runs the interactive cases and
-the campaign checkpoint check. For a local run with the unpacked Hashcat beta, use:
+the campaign checkpoint check. For a local run with Hashcat v8.1.0, use:
 
 ```bash
-HASHCAT_INTEGRATION_HASHCAT=/path/to/hashcat-beta/hashcat.bin \
+HASHCAT_INTEGRATION_HASHCAT=/path/to/hashcat-8.1.0/hashcat.bin \
 HASHCAT_INTEGRATION_TOKEN_MASK=1 \
 make test-integration
 ```
@@ -356,17 +356,16 @@ When the tool starts successfully, it opens an interactive menu with these optio
 
 ### Token Mask (job 23)
 
-Job 23 needs a Hashcat build whose help lists **13 | Token Mask** under Attack
-Modes. The beta test baseline is `8.0.0-259-g398115e`. Stable Hashcat `v8.0.0`
-supports the existing jobs and predates Token Mask. Install the
-[Hashcat beta](https://hashcat.net/beta/) with its runtime files and set
-`HASHCAT=("/path/to/hashcat-beta/hashcat.bin")` in a separate copy of your config.
+Hashcat v8.1.0 is the first stable release with **13 | Token Mask** under Attack
+Modes. Job 23 checks for that entry in Hashcat's help. Older builds can still
+run the existing jobs. Install [Hashcat](https://hashcat.net/hashcat/) with its
+runtime files and set `HASHCAT=("/path/to/hashcat-8.1.0/hashcat.bin")` in your config.
 Use an isolated hashlist and potfile when testing. From a terminal, check
-availability and start the job with the same beta config:
+availability and start the job with the same config:
 
 ```bash
-HASH_CRACKER_CONFIG=/path/to/beta.conf ./hash-cracker.sh --doctor
-HASH_CRACKER_CONFIG=/path/to/beta.conf ./hash-cracker.sh --job 23
+HASH_CRACKER_CONFIG=/path/to/hash-cracker.conf ./hash-cracker.sh --doctor
+HASH_CRACKER_CONFIG=/path/to/hash-cracker.conf ./hash-cracker.sh --job 23
 ```
 
 Press Enter at the mask prompt to run the demo. Hashcat prints combinations
@@ -393,7 +392,7 @@ Use `--dry-run` with job 23 to preview the arguments without launching or probin
 Hashcat. File checks still run. If the live check reports an unavailable or
 unreadable capability, check the executable configured in `HASHCAT` and confirm
 that its `--help` completes and shows mode 13. See the version-matched
-[Hashcat Token Mask reference](https://github.com/hashcat/hashcat/blob/398115e/docs/hashcat-tokenmask.md)
+[Hashcat Token Mask reference](https://github.com/hashcat/hashcat/blob/v8.1.0/docs/hashcat-tokenmask.md)
 for native mask syntax and limitations.
 
 ## Runtime Status Output
