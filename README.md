@@ -263,7 +263,19 @@ targets a trusted self-hosted Linux runner with the labels `self-hosted`,
 Hashcat execution and self-hosted runners are outside the deterministic default
 CI contract. The dispatch form defaults to GPU validation; selecting `0` for
 `require_gpu` validates the same cases on a CPU OpenCL backend when the runner
-provides one.
+provides one. Selecting `1` for `token_mask` runs the interactive cases and
+the Token Mask cases. The default selection runs the interactive cases and
+the campaign checkpoint check. For a local run with Hashcat v8.1.0, use:
+
+```bash
+HASHCAT_INTEGRATION_HASHCAT=/path/to/hashcat-8.1.0/hashcat.bin \
+HASHCAT_INTEGRATION_TOKEN_MASK=1 \
+make test-integration
+```
+
+The Token Mask check requires a binary that advertises mode 13 and Hashcat's
+shipped `emoji.tokenset`. If the token set directory is installed separately,
+point `HASHCAT_INTEGRATION_TOKENSETS` at it.
 
 ## Flags
 
@@ -281,7 +293,7 @@ By default, `hash-cracker` enables optimized kernels, enables loopback, disables
 - `--stats-debug` - print whether stats refresh used incremental update or full recount
 - `--stats-export [PATH]`, `--stats-export=PATH` - export machine-readable session stats JSON to `PATH`
 - `--stats-export-scope [latest|all]`, `--stats-export-scope=...` - export latest snapshot only (`latest`, default) or include all parsed entries from `logs/session-*.log` (`all`)
-- `--job [ID]`, `--job=ID` - run one menu option non-interactively and exit (supports `1-22` and `99`)
+- `--job [ID]`, `--job=ID` - run one menu option and exit. Supports `1-23` and `99`. Prompting jobs require a terminal.
 - `--list-jobs` - print available job IDs and exit
 - `--preset [NAME]`, `--preset=NAME` - run a built-in non-interactive job preset and exit
 - `--list-presets` - print available built-in presets and exit
@@ -325,6 +337,7 @@ When the tool starts successfully, it opens an interactive menu with these optio
 20. Stacker
 21. Custom brute force
 22. Directory of word lists plain and then with `buka_400k`
+23. Token Mask
 99. Session stats dashboard
 
 ## Module Notes
@@ -339,7 +352,48 @@ When the tool starts successfully, it opens an interactive menu with these optio
 - Option `21` prompts for a decimal brute-force length from `1` to `99` and whether increment mode should be enabled; leading zeros are normalized.
 - Option `14` generates fingerprint fragments internally from the potfile. Set `FINGERPRINT_SEGMENT_MAX` to a decimal value from `1` to `64` to tune the fragment length limit; leading zeros are normalized. The default is `8`, producing combinator candidates up to `16` characters.
 - `--job` mode runs selected options directly without entering the interactive menu.
-- In non-interactive contexts, prompt-dependent jobs (for example `4`, `5`, `8`, `15`, `17`, `18`, `21`, `22`) fail fast with a clear message.
+- In non-interactive contexts, prompt-dependent jobs (for example `4`, `5`, `8`, `15`, `17`, `18`, `21`, `22`, `23`) fail fast with a clear message.
+
+### Token Mask (job 23)
+
+Hashcat v8.1.0 is the first stable release with **13 | Token Mask** under Attack
+Modes. Job 23 checks for that entry in Hashcat's help. Older builds can still
+run the existing jobs. Install [Hashcat](https://hashcat.net/hashcat/) with its
+runtime files and set `HASHCAT=("/path/to/hashcat-8.1.0/hashcat.bin")` in your config.
+Use an isolated hashlist and potfile when testing. From a terminal, check
+availability and start the job with the same config:
+
+```bash
+HASH_CRACKER_CONFIG=/path/to/hash-cracker.conf ./hash-cracker.sh --doctor
+HASH_CRACKER_CONFIG=/path/to/hash-cracker.conf ./hash-cracker.sh --job 23
+```
+
+Press Enter at the mask prompt to run the demo. Hashcat prints combinations
+from the [bundled token set](examples/token-mask.tokenset), each followed by
+one digit. The demo passes no hashlist or potfile to Hashcat.
+
+To run a custom job, enter a single inline mask using the standard Hashcat
+placeholders. Use at least one custom slot (`?1` through `?8`). Enter a token-file
+path for each slot at its prompt, in slot order. Relative paths are resolved
+from the directory where you ran hash-cracker. Paste paths and masks as text
+without shell quotes, even when they contain spaces. Each line of the file is
+one token. To use a token set shipped with Hashcat, enter its full path under
+the Hashcat installation, for example `/opt/hashcat/tokensets/emoji.tokenset`.
+
+Increment is off by default. Enabling it tries shorter prefixes in mask-position
+order, starting with one position. A custom token occupies one position even
+when it uses several UTF-8 bytes. Multibyte text entered directly in the mask is
+counted byte by byte by Hashcat. Candidate length is limited by the chosen hash
+mode in bytes. Job 23 uses pure kernels because Hashcat's Token Mask device engine
+requires them for some modes. Hashcat decides whether to generate candidates on
+the device or on the host.
+
+Use `--dry-run` with job 23 to preview the arguments without launching or probing
+Hashcat. File checks still run. If the live check reports an unavailable or
+unreadable capability, check the executable configured in `HASHCAT` and confirm
+that its `--help` completes and shows mode 13. See the version-matched
+[Hashcat Token Mask reference](https://github.com/hashcat/hashcat/blob/v8.1.0/docs/hashcat-tokenmask.md)
+for native mask syntax and limitations.
 
 ## Runtime Status Output
 

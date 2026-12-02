@@ -17,7 +17,7 @@ if [ "$1" == '-h' ] || [ "$1" == '--help' ]; then
     echo -e "\t--stats-debug\n\t\t Print how session stats are refreshed (incremental vs full recount)"
     echo -e "\t--stats-export [PATH]\n\t\t Export machine-readable session stats JSON to PATH"
     echo -e "\t--stats-export-scope [latest|all]\n\t\t Export latest snapshot only or all entries from logs (default: latest)"
-    echo -e "\t--job [ID]\n\t\t Run one menu option non-interactively (supports 1-22 and 99)"
+    echo -e "\t--job [ID]\n\t\t Run one menu option and exit (1-23 and 99, prompting jobs require a terminal)"
     echo -e "\t--list-jobs\n\t\t Print available job IDs and exit"
     echo -e "\t--preset [NAME]\n\t\t Run a built-in non-interactive job preset"
     echo -e "\t--list-presets\n\t\t Print available preset names and exit"
@@ -50,6 +50,7 @@ elif [ "$1" == '-m' ] || [ "$1" == '--module-info' ]; then
     echo "20. Using the stacking58.rule with a rule stacked on top of it to create even more variation on the randomness."
     echo "21. You can specify a lenght you want to brute-force, this will use the '?a' setting so the full charspace. Incremental approach is optional."
     echo "22. Directory of word lists plain and then with buka_400k"
+    echo "23. Token Mask: uses whole tokens from files in a native Hashcat mask (-a 13)."
     exit 0
 elif [ "$1" == '-s' ] || [ "$1" == '--search' ]; then
     TYPELIST="scripts/extensions/hashtypes"
@@ -536,7 +537,7 @@ if [ -n "${STATSEXPORT:-}" ]; then
 fi
 
 if [ -n "${JOBMODE:-}" ]; then
-    status_ok "Non-interactive job mode enabled: job $JOBMODE"
+    status_ok "Single job mode enabled: job $JOBMODE"
 fi
 
 if [ -n "${PRESETMODE:-}" ]; then

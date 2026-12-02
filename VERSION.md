@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## v6.16.0 - Token Mask
+
+### Added
+
+- Added interactive Token Mask job 23 for file-backed UTF-8 token sets. Press
+  Enter at the mask prompt to run the bundled demo, or enter a custom mask.
+  Hashcat v8.1.0 is the first stable build with mode 13. The doctor reports mode
+  availability as an optional capability. (#118)
+
 ## v6.15.2 - Binary Plaintext Handling
 
 ### Fixed

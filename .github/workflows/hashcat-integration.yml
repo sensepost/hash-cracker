@@ -16,6 +16,14 @@ on:
         options:
           - '1'
           - '0'
+      token_mask:
+        description: Test Token Mask instead of campaign checkpoint (requires mode 13 and emoji.tokenset)
+        required: false
+        default: '0'
+        type: choice
+        options:
+          - '0'
+          - '1'
 
 permissions:
   contents: read
@@ -45,4 +53,5 @@ jobs:
         env:
           HASHCAT_INTEGRATION_DEVICE: ${{ inputs.device }}
           HASHCAT_INTEGRATION_REQUIRE_GPU: ${{ inputs.require_gpu }}
+          HASHCAT_INTEGRATION_TOKEN_MASK: ${{ inputs.token_mask }}
         run: make test-integration
