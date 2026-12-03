@@ -2944,7 +2944,7 @@ run_case processor_16_extraction_failure bash -lc "./hash-cracker.sh --job 16"
 assert_rc_eq 1
 assert_contains "Username extraction failed."
 
-MISSING_POTFILE="$TMP_DIR/missing-potfile"
+MISSING_POTFILE="$TMP_DIR/digit-removal-directory-potfile"
 mkdir -p "$MISSING_POTFILE"
 cat >"$CONFIG_PATH" <<EOF
 HASHCAT=($TMP_DIR/fake-hashcat)
