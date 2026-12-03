@@ -27,12 +27,14 @@ chmod +x hash-cracker.sh
 At startup, `hash-cracker` checks that:
 
 - `HASHCAT` points to an executable `hashcat` binary
-- `POTFILE` is an existing regular file with read/write access
+- `POTFILE` is a regular file with read/write access, or can be created for a normal run
 - the required config keys are set in `hash-cracker.conf`
 
-Normal runs fail before Hashcat starts if the potfile is missing, a directory,
-or cannot be read and written. Dry-run mode reports a missing potfile without
-creating or modifying it.
+When a normal run starts with a missing potfile, hash-cracker creates an empty
+file with owner-only permissions and reports the path before continuing. The
+parent directory must already exist and be writable. A directory, broken
+symlink, or file without read/write access causes startup to fail. Dry runs,
+doctor checks, and campaign execution or resume leave missing potfiles alone.
 
 ### Optional Dependencies
 

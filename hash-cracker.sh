@@ -67,7 +67,7 @@ function banner_center_line() {
 }
 
 function release_version_text() {
-    printf '%s' 'v6.16.0 "Token Mask"'
+    printf '%s' 'v6.16.1 "Potfile Setup"'
 }
 
 function release_label_text() {
@@ -1349,6 +1349,24 @@ function potfile_is_readable() {
 
 function potfile_is_writable() {
     [ -w "$1" ]
+}
+
+function initialize_potfile() {
+    local path="$1"
+
+    if [ -e "$path" ] || [ -L "$path" ]; then
+        return 0
+    fi
+    if (
+        umask 077
+        set -o noclobber
+        : >"$path"
+    ) 2>/dev/null; then
+        status_bad "Potfile was missing. Created an empty potfile: $path"
+    elif [ ! -e "$path" ] && [ ! -L "$path" ]; then
+        status_error "Unable to create potfile: $path. Check that the parent directory exists and is writable."
+        return 1
+    fi
 }
 
 function validate_potfile() {

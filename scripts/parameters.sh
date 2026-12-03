@@ -449,6 +449,9 @@ else
 fi
 if [ "$DRYRUN" = ' ' ] && [ ! -e "$POTFILE" ] && [ ! -L "$POTFILE" ]; then
     status_bad "Potfile not present, dry-run will not create $POTFILE"
+elif [ "$DRYRUN" != ' ' ] && [ "$COUNTER" -eq 0 ] && [ "$SELFTEST" != ' ' ] \
+    && [ -z "$CAMPAIGN_EXECUTE" ] && [ -z "$CAMPAIGN_RESUME" ] && ! initialize_potfile "$POTFILE"; then
+    ((COUNTER = COUNTER + 1))
 elif validate_potfile "$POTFILE"; then
     status_ok "Potfile $POTFILE is a readable, writable regular file"
 else

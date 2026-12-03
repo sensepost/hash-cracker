@@ -865,6 +865,21 @@ if [ -e "$MISSING_POTFILE" ]; then
     fail_with_log "dry-run unexpectedly created the missing potfile" "$LAST_LOG"
 fi
 
+run_case create_missing_potfile bash -lc "printf '0\n' | ./hash-cracker.sh -n"
+assert_rc_eq 0
+assert_contains "Potfile was missing. Created an empty potfile: $MISSING_POTFILE"
+assert_contains "Bye..."
+if ! python3 -c 'from pathlib import Path; import sys; f = Path(sys.argv[1]); assert f.read_bytes() == b"" and f.stat().st_mode & 0o777 == 0o600' "$MISSING_POTFILE"; then
+    fail_with_log "new potfile is not empty with owner-only permissions" "$LAST_LOG"
+fi
+printf 'hash:existing\n' >"$MISSING_POTFILE"
+run_case preserve_existing_potfile bash -lc "printf '0\n' | ./hash-cracker.sh -n"
+assert_rc_eq 0
+assert_not_contains "Created an empty potfile"
+if [ "$(cat "$MISSING_POTFILE")" != 'hash:existing' ]; then
+    fail_with_log "existing potfile contents changed at startup" "$LAST_LOG"
+fi
+
 MISSING_HASHLIST="$TMP_DIR/missing-hashlist"
 MISSING_WORDLIST="$TMP_DIR/missing-wordlist"
 cat >"$CONFIG_PATH" <<EOF
@@ -923,7 +938,7 @@ WORDLIST2=$TMP_DIR/wordlist2.txt
 EOF
 run_case normal_missing_potfile bash -lc "./hash-cracker.sh --job 1"
 assert_rc_eq 1
-assert_contains "Potfile is missing: $NORMAL_MISSING_POTFILE"
+assert_contains "Unable to create potfile: $NORMAL_MISSING_POTFILE"
 if [ -e "$NORMAL_MISSING_POTFILE_PARENT" ]; then
     fail_with_log "normal execution unexpectedly created the missing potfile parent" "$LAST_LOG"
 fi
@@ -1867,8 +1882,8 @@ run_case common_substring_helper_failure bash -lc "COMMON_SUBSTR_FAIL=1 ./hash-c
 assert_rc_eq 1
 assert_contains "Common-substring helper preprocessing failed."
 assert_not_contains "Substring processing done"
-if ! grep -Fq '"release": "v6.16.0 \"Token Mask\""' "$PRESET_STATS_EXPORT_PATH"; then
-    fail_with_log "preset stats export missing v6.16.0 release marker" "$PRESET_STATS_EXPORT_PATH"
+if ! grep -Fq '"release": "v6.16.1 \"Potfile Setup\""' "$PRESET_STATS_EXPORT_PATH"; then
+    fail_with_log "preset stats export missing v6.16.1 release marker" "$PRESET_STATS_EXPORT_PATH"
 fi
 
 echo "[smoke] invalid --job selection fails clearly"
@@ -2929,7 +2944,7 @@ run_case processor_16_extraction_failure bash -lc "./hash-cracker.sh --job 16"
 assert_rc_eq 1
 assert_contains "Username extraction failed."
 
-MISSING_POTFILE="$TMP_DIR/missing-potfile"
+MISSING_POTFILE="$TMP_DIR/digit-removal-directory-potfile"
 mkdir -p "$MISSING_POTFILE"
 cat >"$CONFIG_PATH" <<EOF
 HASHCAT=($TMP_DIR/fake-hashcat)
