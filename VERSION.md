@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## v6.16.1 - Potfile Setup
+
+### Fixed
+
+- Normal runs create a missing potfile with owner-only permissions, warn, and
+  continue when its parent directory already exists and is writable.
+
 ## v6.16.0 - Token Mask
 
 ### Added
