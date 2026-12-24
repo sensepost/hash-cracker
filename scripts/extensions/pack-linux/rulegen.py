@@ -884,6 +884,9 @@ class RuleGen:
         print("[*] Analyzing passwords file: %s:" % passwords_file)
         print("[*] Press Ctrl-C to end execution and generate statistical analysis.")
 
+        # Passwords are arbitrary bytes. Open before starting workers, so a failure cannot strand them.
+        f = open(passwords_file, 'r', encoding='latin-1')
+
         if "fork" in multiprocessing.get_all_start_methods():
             multiprocessing_context = multiprocessing.get_context("fork")
         else:
@@ -895,14 +898,16 @@ class RuleGen:
         words_queue = multiprocessing_context.Queue()
 
         # Start workers
-        for i in range(self.threads):
-            multiprocessing_context.Process(target=self.password_worker, args=(i, passwords_queue, rules_queue, words_queue)).start()
-        multiprocessing_context.Process(target=self.rule_worker, args=(rules_queue, "%s.rule" % self.basename)).start()
-        multiprocessing_context.Process(target=self.word_worker, args=(words_queue, "%s.word" % self.basename)).start()
+        workers = [
+            multiprocessing_context.Process(target=self.password_worker, args=(i, passwords_queue, rules_queue, words_queue))
+            for i in range(self.threads)
+        ]
+        workers.append(multiprocessing_context.Process(target=self.rule_worker, args=(rules_queue, "%s.rule" % self.basename)))
+        workers.append(multiprocessing_context.Process(target=self.word_worker, args=(words_queue, "%s.word" % self.basename)))
+        for worker in workers:
+            worker.start()
 
         # Continue with the main thread
-
-        f = open(passwords_file,'r')
 
         password_count = 0
         analysis_start = time.time()
@@ -927,6 +932,13 @@ class RuleGen:
 
         except (KeyboardInterrupt, SystemExit):
             print("\n[!] Rulegen was interrupted.")
+
+        except Exception:
+            # Python joins these workers at exit, so leaving them waiting would hang the job.
+            passwords_queue.cancel_join_thread()
+            for worker in workers:
+                worker.terminate()
+            raise
 
         else:
             # Signal workers to stop.

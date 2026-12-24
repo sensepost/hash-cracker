@@ -540,6 +540,16 @@ class CampaignContractTests(unittest.TestCase):
         with self.assertRaisesRegex(campaign.CampaignError, "conflicts with protected path"):
             campaign.create_manifest(args)
 
+    def test_plan_rejects_existing_output(self) -> None:
+        for content in ("", "unrelated notes\n"):
+            with self.subTest(content=content):
+                self.manifest.write_text(content, encoding="utf-8")
+                with self.assertRaisesRegex(
+                    campaign.CampaignError, "output already exists.*--resume"
+                ):
+                    campaign.create_manifest(self.create_args())
+                self.assertEqual(self.manifest.read_text(encoding="utf-8"), content)
+
     def test_validation_allows_legacy_manifest_without_artifacts(self) -> None:
         args = self.create_args()
         campaign.create_manifest(args)

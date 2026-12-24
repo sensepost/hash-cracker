@@ -121,7 +121,7 @@ class StatsGen:
     def generate_stats(self, filename):
         """ Generate password statistics. """
 
-        with open(filename, 'r') as f:
+        with open(filename, 'r', encoding='latin-1') as f:
 
             for password in f:
                 password = password.rstrip('\r\n')
