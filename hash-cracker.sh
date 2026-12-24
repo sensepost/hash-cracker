@@ -67,7 +67,7 @@ function banner_center_line() {
 }
 
 function release_version_text() {
-    printf '%s' 'v6.16.3 "Empty Potfile Handling"'
+    printf '%s' 'v6.16.4 "Complete PACK Rules"'
 }
 
 function release_label_text() {

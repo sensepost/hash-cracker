@@ -1011,11 +1011,17 @@ class RuleGen:
         words_queue = mpctx.Queue()
 
         # Start workers
-        for i in range(self.threads):
+        password_workers = [
             mpctx.Process(target=self.password_worker,
-                          args=(i, passwords_queue, rules_queue, words_queue)).start()
-        mpctx.Process(target=self.rule_worker, args=(rules_queue, "%s.rule" % self.basename)).start()
-        mpctx.Process(target=self.word_worker, args=(words_queue, "%s.word" % self.basename)).start()
+                          args=(i, passwords_queue, rules_queue, words_queue))
+            for i in range(self.threads)
+        ]
+        writers = [
+            mpctx.Process(target=self.rule_worker, args=(rules_queue, "%s.rule" % self.basename)),
+            mpctx.Process(target=self.word_worker, args=(words_queue, "%s.word" % self.basename)),
+        ]
+        for worker in password_workers + writers:
+            worker.start()
 
         # Continue with the main thread
         password_count = 0
@@ -1050,13 +1056,15 @@ class RuleGen:
                 for i in range(self.threads):
                     passwords_queue.put(None)
 
-                    # Wait for all of the queued passwords to finish.
-                while not passwords_queue.empty():
-                    time.sleep(1)
+                # Wait for the analysis itself: an empty queue only means the passwords were picked up.
+                for worker in password_workers:
+                    worker.join()
 
-                # Signal writers to stop.
+                # Signal writers to stop, and wait until they have saved everything.
                 rules_queue.put(None)
                 words_queue.put(None)
+                for writer in writers:
+                    writer.join()
 
         analysis_time = time.time() - analysis_start
         print("[*] Finished processing %d passwords in %.2f seconds at the rate of %.2f p/sec" %
@@ -1091,7 +1099,7 @@ class RuleGen:
         words_file = open("%s.word" % self.basename, 'r')
         words_sorted_file = open("%s-sorted.word" % self.basename, 'w')
         words_counter = Counter(words_file)
-        word_counter_total = sum(rules_counter.values())
+        word_counter_total = sum(words_counter.values())
 
         print("\n[*] Top 10 words")
         words_i = 0

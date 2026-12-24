@@ -898,12 +898,15 @@ class RuleGen:
         words_queue = multiprocessing_context.Queue()
 
         # Start workers
-        workers = [
+        password_workers = [
             multiprocessing_context.Process(target=self.password_worker, args=(i, passwords_queue, rules_queue, words_queue))
             for i in range(self.threads)
         ]
-        workers.append(multiprocessing_context.Process(target=self.rule_worker, args=(rules_queue, "%s.rule" % self.basename)))
-        workers.append(multiprocessing_context.Process(target=self.word_worker, args=(words_queue, "%s.word" % self.basename)))
+        writers = [
+            multiprocessing_context.Process(target=self.rule_worker, args=(rules_queue, "%s.rule" % self.basename)),
+            multiprocessing_context.Process(target=self.word_worker, args=(words_queue, "%s.word" % self.basename)),
+        ]
+        workers = password_workers + writers
         for worker in workers:
             worker.start()
 
@@ -945,13 +948,15 @@ class RuleGen:
             for i in range(self.threads):
                 passwords_queue.put(None) 
 
-           # Wait for all of the queued passwords to finish.
-            while not passwords_queue.empty():
-                time.sleep(1)
+            # Wait for the analysis itself: an empty queue only means the passwords were picked up.
+            for worker in password_workers:
+                worker.join()
 
-            # Signal writers to stop.
+            # Signal writers to stop, and wait until they have saved everything.
             rules_queue.put(None)
             words_queue.put(None)
+            for writer in writers:
+                writer.join()
 
         f.close()
 
@@ -987,7 +992,7 @@ class RuleGen:
         words_file = open("%s.word" % self.basename,'r')
         words_sorted_file = open("%s-sorted.word" % self.basename,'w')
         words_counter = Counter(words_file)
-        word_counter_total = sum(rules_counter.values())
+        word_counter_total = sum(words_counter.values())
 
         print("\n[*] Top 10 words")
         words_i = 0
