@@ -2,11 +2,20 @@
 
 ## Unreleased
 
+## v6.16.4 - Complete PACK Rules
+
+### Fixed
+
+- PACK rule job 12 waits until every password has been analyzed and every rule
+  has been saved. Previously, on Linux and macOS, it could lose rules without an
+  error, or stop with a `ZeroDivisionError`, mostly with only a few cracked
+  passwords. (#140)
+
 ### Changed
 
 - CI runs once per pull request update instead of twice, and also on `master` and
   release tags. Its macOS job uses macOS 26 and runs options 10, 11, and 17 with
-  the bundled Apple Silicon helpers.
+  the bundled Apple Silicon helpers. (#139)
 
 ## v6.16.3 - Empty Potfile Handling
 

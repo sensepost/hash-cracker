@@ -364,6 +364,25 @@ class PlaintextProcessorTests(unittest.TestCase):
         self.assertIn("No cracked plaintexts available yet", result.stderr)
         self.assertIn("planned: 2 | completed: 1 | failed: 1", result.stdout)
 
+    def test_pack_rule_job_keeps_rules_from_slow_analysis(self):
+        self.use_enchant_stand_in()
+        # An empty queue does not mean that the analysis is finished.
+        with (self.root / "modules" / "enchant.py").open("a") as module:
+            module.write(
+                "import multiprocessing.queues, time\n"
+                "multiprocessing.queues.Queue.empty = lambda queue: True\n"
+                "def slow_check(self, word):\n"
+                "    time.sleep(0.5)\n"
+                "    return True\n"
+                "Dict.check = slow_check\n"
+            )
+        self.potfile.write_bytes(b"hash:Password1\nhash:Welcome2\nhash:Summer3\n")
+
+        result = self.run_job(12)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual((self.capture_dir / "input-1").read_bytes(), b":\n:\n:\n")
+
     def test_linux_rulegen_exits_when_its_input_cannot_be_opened(self):
         self.use_enchant_stand_in()
         result = subprocess.run(
