@@ -1,5 +1,6 @@
 """Byte-level contract for shared potfile and wordlist decoding."""
 import os
+import platform
 import subprocess
 import sys
 import unittest
@@ -379,6 +380,48 @@ class PlaintextProcessorTests(unittest.TestCase):
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("FileNotFoundError", result.stderr)
+
+    @unittest.skipUnless(
+        (platform.system(), platform.machine())
+        in {("Darwin", "arm64"), ("Linux", "x86_64")},
+        "no bundled helpers for this platform",
+    )
+    def test_bundled_helpers_generate_candidates(self):
+        del self.env["COMMON_SUBSTR_BIN"]
+        self.potfile.write_bytes(
+            b"hash:red2025\nhash:blue2024\nhash:red2024\nhash:blue2025\n"
+        )
+        prefixes = "bl blu blue blue2 blue20 blue202 re red red2 red20 red202"
+        suffixes = "24 25 024 025 2024 2025"
+        substrings = (
+            f"{prefixes} {suffixes} 02 20 202 d2 d20 d202 e2 e20 e202 "
+            "ed ed2 ed20 ed202 lu lue lue2 lue20 lue202 ue ue2 ue20 ue202"
+        )
+
+        # The helpers write their results in no fixed order.
+        for job, expected in ((10, (prefixes, suffixes)), (11, (substrings,))):
+            with self.subTest(job=job):
+                self.hashcat_calls.unlink(missing_ok=True)
+                result = self.run_job(job)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                for call, candidates in enumerate(expected, start=1):
+                    captured = (self.capture_dir / f"input-{call}").read_text()
+                    self.assertEqual(
+                        sorted(captured.splitlines()), sorted(candidates.split())
+                    )
+                self.assertEqual(list(self.tmp_dir.iterdir()), [])
+
+        with self.subTest(job=17):
+            self.hashcat_calls.unlink(missing_ok=True)
+            # Potfile, minimum length 2, 20 passwords, no rules, then quit.
+            result = self.run_cli(input_data="17\np\n2\n20\nn\n0\n")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("Markov-chain processing done", result.stdout)
+            generated = (self.capture_dir / "input-1").read_text().splitlines()
+            self.assertEqual(len(generated), 20)
+            for password in generated:
+                self.assertRegex(password, r"\A[bluerd0245]{2,}\Z")
+            self.assertEqual(list(self.tmp_dir.iterdir()), [])
 
     def test_invalid_job_10_and_19_inputs_skip_hashcat_and_clean_candidates(self):
         for job in (10, 19):

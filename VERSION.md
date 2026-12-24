@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+
+- CI runs once per pull request update instead of twice, and also on `master` and
+  release tags. Its macOS job uses macOS 26 and runs options 10, 11, and 17 with
+  the bundled Apple Silicon helpers.
+
 ## v6.16.3 - Empty Potfile Handling
 
 ### Fixed
