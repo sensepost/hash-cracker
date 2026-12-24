@@ -39,8 +39,8 @@ else
         status_error "Prefix/suffix helper preprocessing failed."
         exit 1
     fi
-    processor_require_file "$tmp3" "Prefix output" || exit 1
-    processor_require_file "$tmp4" "Suffix output" || exit 1
+    processor_require_candidates "$tmp3" "Prefix output" || exit 1
+    processor_require_candidates "$tmp4" "Suffix output" || exit 1
 fi
 
 campaign_register_generated_inputs "$tmp3" "$tmp4" || exit 1

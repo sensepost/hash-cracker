@@ -67,7 +67,7 @@ function banner_center_line() {
 }
 
 function release_version_text() {
-    printf '%s' 'v6.16.2 "Campaign Safeguards"'
+    printf '%s' 'v6.16.3 "Empty Potfile Handling"'
 }
 
 function release_label_text() {
@@ -1028,6 +1028,22 @@ function processor_require_file() {
     return 0
 }
 
+# Hashcat rejects empty combinator, rule, and mask files. Call this before
+# registering campaign inputs, because a resume reuses registered files as they are.
+function processor_require_candidates() {
+    local path="$1"
+    local label="$2"
+
+    processor_require_file "$path" "$label" || return 1
+    if ! LC_ALL=C grep -q . -- "$path"; then
+        status_error "$label is empty: there are not enough cracked plaintexts for this job yet. Crack more hashes, then run it again."
+        # shellcheck disable=SC2034
+        PROCESSOR_FAILURE=1
+        return 1
+    fi
+    return 0
+}
+
 function campaign_reuse_preserved_inputs() {
     local path
     local state
@@ -1079,8 +1095,20 @@ function campaign_register_generated_inputs() {
 }
 
 function processor_extract_plaintexts() {
+    local path="$1"
+    local kind="${2:-potfile}"
+
+    # Callers pipe stdout, so messages must go to stderr.
+    if [ -f "$path" ] && [ ! -s "$path" ]; then
+        if [ "$kind" = 'potfile' ]; then
+            status_error "No cracked plaintexts available yet; run a wordlist or brute-force job first. The potfile is empty: $path" >&2
+        else
+            status_error "The $kind is empty: $path" >&2
+        fi
+        return 1
+    fi
     python3 scripts/plaintexts.py --skip-unrepresentable-hex \
-        --input-kind "${2:-potfile}" "$1"
+        --input-kind "$kind" "$path"
 }
 
 function processor_bootstrap() {

@@ -313,6 +313,10 @@ Presets run safe non-interactive jobs in sequence, stop on the first failed job,
 - `deep` - baseline, iteration, prefix/suffix, substring, and digit-remover coverage (`1,9,10,11,19`)
 - `deep-plus` - extended potfile-driven coverage with prefix/suffix and substring passes (`1,9,10,11,14,19,9`)
 
+After job `1`, every preset builds candidates from cracked passwords in the
+potfile. If there are none yet, or too few for a job, the preset stops at that job
+and says so. Run a wordlist job such as `2` first.
+
 ## Menu Options
 
 When the tool starts successfully, it opens an interactive menu with these options:

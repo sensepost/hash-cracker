@@ -241,8 +241,11 @@ class PlaintextProcessorTests(unittest.TestCase):
         self.temp.cleanup()
 
     def run_job(self, job, input_data=None):
+        return self.run_cli("--job", str(job), input_data=input_data)
+
+    def run_cli(self, *args, input_data=None):
         return subprocess.run(
-            ["/bin/bash", "./hash-cracker.sh", "--no-session-log", "--job", str(job)],
+            ["/bin/bash", "./hash-cracker.sh", "--no-session-log", *args],
             cwd=REPO,
             env=self.env,
             input=input_data,
@@ -319,6 +322,46 @@ class PlaintextProcessorTests(unittest.TestCase):
                         b"?u?l?l?l?l?l?l?l?d\n",
                         (self.capture_dir / "input-1").read_bytes(),
                     )
+
+    def test_potfile_jobs_explain_an_empty_potfile(self):
+        self.use_enchant_stand_in()
+        self.potfile.write_bytes(b"")
+
+        for job in (9, 10, 11, 12, 13, 14, 19):
+            with self.subTest(job=job):
+                result = self.run_job(job)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn(
+                    "No cracked plaintexts available yet; "
+                    "run a wordlist or brute-force job first.",
+                    result.stderr,
+                )
+                self.assertNotIn("Traceback", result.stdout + result.stderr)
+                self.assertFalse(self.hashcat_calls.exists())
+                self.assertEqual(list(self.tmp_dir.iterdir()), [])
+
+    def test_jobs_explain_when_no_candidates_can_be_derived(self):
+        self.use_enchant_stand_in()
+        self.common_substr.write_text("#!/bin/sh\nexit 0\n")
+        self.potfile.write_bytes(b"hash:\n")
+
+        for job in (10, 11, 12, 13, 14):
+            with self.subTest(job=job):
+                result = self.run_job(job)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn("there are not enough cracked plaintexts", result.stdout)
+                self.assertNotIn("Traceback", result.stdout + result.stderr)
+                self.assertFalse(self.hashcat_calls.exists())
+                self.assertEqual(list(self.tmp_dir.iterdir()), [])
+
+    def test_preset_stops_with_an_explanation_when_nothing_is_cracked(self):
+        self.potfile.write_bytes(b"")
+
+        result = self.run_cli("--preset", "quick")
+
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("No cracked plaintexts available yet", result.stderr)
+        self.assertIn("planned: 2 | completed: 1 | failed: 1", result.stdout)
 
     def test_linux_rulegen_exits_when_its_input_cannot_be_opened(self):
         self.use_enchant_stand_in()

@@ -37,7 +37,7 @@ else
         status_error "Common-substring helper preprocessing failed."
         exit 1
     fi
-    processor_require_file "$tmp4" "Common-substring output" || exit 1
+    processor_require_candidates "$tmp4" "Common-substring output" || exit 1
 fi
 
 campaign_register_generated_inputs "$tmp4" || exit 1

@@ -24,6 +24,7 @@ else
         status_error "PACK mask plaintext extraction failed."
         exit 1
     fi
+    processor_require_candidates "$tmp" "PACK mask input" || exit 1
     if [ "$MACHINE" == "Mac" ]; then
         if ! processor_run python3 scripts/extensions/pack-mac/statsgen.py "$tmp" -o "$tmp2"; then
             status_error "PACK statistics generation failed."
@@ -43,7 +44,7 @@ else
             exit 1
         fi
     fi
-    processor_require_file "$tmp3" "PACK mask output" || exit 1
+    processor_require_candidates "$tmp3" "PACK mask output" || exit 1
 fi
 
 campaign_register_generated_inputs "$tmp3" || exit 1

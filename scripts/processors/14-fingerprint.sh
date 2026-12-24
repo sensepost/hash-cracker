@@ -57,7 +57,7 @@ else
         status_error "Fingerprint generation failed."
         exit 1
     fi
-    processor_require_file "$tmp2" "Fingerprint output" || exit 1
+    processor_require_candidates "$tmp2" "Fingerprint output" || exit 1
 fi
 
 campaign_register_generated_inputs "$tmp2" || exit 1
