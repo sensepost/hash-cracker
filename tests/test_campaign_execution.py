@@ -338,6 +338,30 @@ os.execv({sys.executable!r}, [{sys.executable!r}, *args])
         self.assertIn('--restore', self.calls()[2]['args'])
         self.assertIn('--session=' + session, self.calls()[2]['args'])
 
+    def test_campaign_without_plaintexts_completes_after_cracks(self):
+        cases = [('empty', '', 'No cracked plaintexts available yet'),
+                 ('blank', 'h:\n', 'there are not enough cracked plaintexts')]
+        for name, potfile, message in cases:
+            with self.subTest(potfile=name):
+                manifest = self.root / f'{name}.json'
+                (self.root / 'pot').write_text(potfile)
+                (self.root / 'calls').unlink(missing_ok=True)
+                self.plan(job=14, path=manifest)
+                result = self.run_cli('--execute', manifest)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn(message, result.stdout + result.stderr)
+                self.assertFalse((self.root / 'calls').exists())
+                step = json.loads(manifest.read_text())['steps'][0]
+                self.assertEqual(step['state'], 'failed')
+                self.assertFalse(step.get('generated_inputs'))
+
+                (self.root / 'pot').write_text('h:password\n')
+                resumed = self.run_cli('--resume', manifest)
+                self.assertEqual(resumed.returncode, 0, resumed.stdout + resumed.stderr)
+                step = json.loads(manifest.read_text())['steps'][0]
+                self.assertEqual(step['state'], 'completed')
+                self.assertEqual(len(self.calls()), 1)
+
     def test_fingerprint_plain_and_hex_generate_same_fragments(self):
         self.env['FINGERPRINT_SEGMENT_MAX'] = '1'
         results = []

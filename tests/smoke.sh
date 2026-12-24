@@ -30,7 +30,7 @@ EOF
 chmod +x "$CEWL"
 
 printf 'hash:password\n' >"$TMP_DIR/input"
-: >"$TMP_DIR/hash-cracker.pot"
+printf 'hash:password1\n' >"$TMP_DIR/hash-cracker.pot"
 printf 'password\n' >"$TMP_DIR/wordlist.txt"
 printf 'test\n' >"$TMP_DIR/wordlist2.txt"
 
@@ -1831,13 +1831,13 @@ assert not list(workspace.iterdir())
 PY
         fail_with_log "$case_name did not reuse and clean up preserved inputs correctly" "$LAST_LOG"
     fi
-    : >"$TMP_DIR/hash-cracker.pot"
+    printf 'hash:password1\n' >"$TMP_DIR/hash-cracker.pot"
 }
 
 run_preserved_processor_case campaign_interrupt_prefixsuffix 10 2
 run_preserved_processor_case campaign_interrupt_packrule 12 1
 run_preserved_processor_case campaign_interrupt_fingerprint 14 1
-: >"$TMP_DIR/hash-cracker.pot"
+printf 'hash:password1\n' >"$TMP_DIR/hash-cracker.pot"
 
 echo "[smoke] preset deep-plus dry-run reaches extended jobs"
 FAKE_COMMON_SUBSTR="$TMP_DIR/fake-common-substr.sh"
@@ -1882,8 +1882,8 @@ run_case common_substring_helper_failure bash -lc "COMMON_SUBSTR_FAIL=1 ./hash-c
 assert_rc_eq 1
 assert_contains "Common-substring helper preprocessing failed."
 assert_not_contains "Substring processing done"
-if ! grep -Fq '"release": "v6.16.2 \"Campaign Safeguards\""' "$PRESET_STATS_EXPORT_PATH"; then
-    fail_with_log "preset stats export missing v6.16.2 release marker" "$PRESET_STATS_EXPORT_PATH"
+if ! grep -Fq '"release": "v6.16.3 \"Empty Potfile Handling\""' "$PRESET_STATS_EXPORT_PATH"; then
+    fail_with_log "preset stats export missing v6.16.3 release marker" "$PRESET_STATS_EXPORT_PATH"
 fi
 
 echo "[smoke] invalid --job selection fails clearly"
@@ -2728,17 +2728,20 @@ cat >"$NORMAL_BIN/python3" <<'EOF'
 if [ "${1:-}" = '-c' ]; then
     exit 0
 fi
+case "${1:-}" in
+    scripts/plaintexts.py) exec "$REAL_PYTHON3" "$@" ;;
+esac
 
 previous=''
 for argument do
     if [ "$previous" = '-o' ]; then
-        : >"$argument"
+        printf '?l?l\n' >"$argument"
     fi
     previous="$argument"
 done
 
 case "${1:-}" in
-    *rulegen.py) : >analysis.rule ;;
+    *rulegen.py) printf ':\n' >analysis.rule ;;
 esac
 EOF
 chmod +x "$NORMAL_BIN/python3"

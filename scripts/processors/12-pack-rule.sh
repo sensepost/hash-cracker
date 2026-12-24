@@ -37,6 +37,7 @@ else
         status_error "PACK rule plaintext extraction failed."
         exit 1
     fi
+    processor_require_candidates "$tmp" "PACK rule input" || exit 1
     if ! mkdir -p "$pack_workdir"; then
         status_error "Unable to create the PACK rule work directory: $pack_workdir"
         exit 1
@@ -45,7 +46,7 @@ else
         status_error "PACK rule generation failed."
         exit 1
     fi
-    processor_require_file "$pack_rule_path" "PACK rule output" || exit 1
+    processor_require_candidates "$pack_rule_path" "PACK rule output" || exit 1
 fi
 
 campaign_register_generated_inputs "$tmp" "$pack_rule_path" || exit 1

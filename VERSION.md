@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## v6.16.3 - Empty Potfile Handling
+
+### Fixed
+
+- Jobs that build candidates from the potfile stop with a clear message, before
+  starting Hashcat, when nothing has been cracked yet or when the cracked
+  plaintexts yield no candidates. Presets stop at that job. Campaigns no longer
+  save the empty input, so `--resume` works once the potfile has usable records.
+  Campaigns already stopped on an empty input need a new plan. (#123)
+
 ## v6.16.2 - Campaign Safeguards
 
 ### Fixed
