@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## v6.16.2 - Campaign Safeguards
+
+### Fixed
+
+- `--plan` refuses an output path that already exists instead of replacing the
+  campaign stored there. A paused campaign keeps its checkpoint reference,
+  saved inputs, and attempt history. Scripts that reuse a plan path must choose a new one or
+  remove the old manifest first. (#121)
+- PACK jobs 12 and 13 on Linux accept plaintexts that are not valid UTF-8, as
+  the macOS copies already did. Previously job 12 hung and job 13 failed.
+  PACK rulegen also exits when it cannot read its input instead of waiting for
+  its workers. (#122)
+
 ## v6.16.1 - Potfile Setup
 
 ### Fixed

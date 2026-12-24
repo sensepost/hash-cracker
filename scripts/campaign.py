@@ -554,6 +554,16 @@ def validate_output_path(args: argparse.Namespace, artifacts: list[dict[str, str
             )
 
 
+def require_new_output(args: argparse.Namespace) -> None:
+    """Refuse to plan over an existing file. The caller holds the campaign lock."""
+    output = resolved_path(args.output)
+    if Path(output).exists():
+        raise CampaignError(
+            f"campaign output already exists: {output}; "
+            "choose a new path, or continue that campaign with --resume"
+        )
+
+
 def create_manifest(args: argparse.Namespace) -> None:
     steps = read_steps(args.steps_file)
     commands = read_commands(args.commands_file)
@@ -570,6 +580,7 @@ def create_manifest(args: argparse.Namespace) -> None:
 
     artifacts = artifact_metadata(getattr(args, "artifact", []))
     validate_output_path(args, artifacts)
+    require_new_output(args)
 
     workspace = getattr(args, "workspace", None)
     if workspace:
@@ -1240,6 +1251,10 @@ def parser() -> argparse.ArgumentParser:
         generated.add_argument("--step-id", required=True)
         generated.add_argument("--path", action="append", required=True)
         generated.set_defaults(handler=handler)
+
+    new_output = commands.add_parser("require-new-output")
+    new_output.add_argument("--output", required=True)
+    new_output.set_defaults(handler=require_new_output)
 
     create = commands.add_parser("create")
     create.add_argument("--output", required=True)

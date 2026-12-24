@@ -283,6 +283,60 @@ class PlaintextProcessorTests(unittest.TestCase):
         )
         self.assertEqual(len(self.hashcat_calls.read_text().splitlines()), 10)
 
+    def use_enchant_stand_in(self):
+        """Provide the pyenchant calls PACK rulegen makes, without its dictionaries."""
+        modules = self.root / "modules"
+        modules.mkdir()
+        (modules / "enchant.py").write_text(
+            "class Dict:\n"
+            "    class provider:\n"
+            "        name = desc = file = 'stand-in'\n"
+            "    def __init__(self, *args): pass\n"
+            "    def check(self, word): return True\n"
+            "    def suggest(self, word): return [word]\n"
+            "class Broker:\n"
+            "    def set_ordering(self, *args): pass\n"
+        )
+        self.env["PYTHONPATH"] = str(modules)
+
+    def test_pack_jobs_accept_plaintexts_that_are_not_utf8(self):
+        self.use_enchant_stand_in()
+        self.potfile.write_bytes(b"hash:Password1\nhash:$HEX[436166e931]\n")
+
+        for job in (12, 13):
+            with self.subTest(job=job):
+                self.hashcat_calls.unlink(missing_ok=True)
+                result = self.run_job(job)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(self.hashcat_calls.read_text().splitlines(), ["call"])
+                self.assertEqual(list(self.tmp_dir.iterdir()), [])
+                if job == 12:
+                    self.assertIn(
+                        "Skipped 1 passwords with non ascii characters", result.stdout
+                    )
+                else:
+                    self.assertIn(
+                        b"?u?l?l?l?l?l?l?l?d\n",
+                        (self.capture_dir / "input-1").read_bytes(),
+                    )
+
+    def test_linux_rulegen_exits_when_its_input_cannot_be_opened(self):
+        self.use_enchant_stand_in()
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(REPO / "scripts/extensions/pack-linux/rulegen.py"),
+                str(self.root / "missing"),
+            ],
+            cwd=self.root,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("FileNotFoundError", result.stderr)
+
     def test_invalid_job_10_and_19_inputs_skip_hashcat_and_clean_candidates(self):
         for job in (10, 19):
             with self.subTest(job=job):

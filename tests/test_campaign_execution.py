@@ -308,6 +308,36 @@ os.execv({sys.executable!r}, [{sys.executable!r}, *args])
         self.assertTrue(alias.is_symlink())
         self.assertFalse(Path(str(alias) + '.state').exists())
 
+    def test_replan_leaves_paused_campaign_resumable(self):
+        alias = self.root / 'alias.json'
+        alias.symlink_to(self.manifest)
+        self.env['FIXTURE_STOP'] = '3'
+        self.plan()
+        result = self.run_cli('--execute', self.manifest)
+        self.assertEqual(result.returncode, 130, result.stdout + result.stderr)
+        session = json.loads(self.manifest.read_text())['steps'][0]['commands'][1]['session']
+
+        def saved_files():
+            state = Path(str(self.manifest) + '.state')
+            return {path: path.read_bytes() for path in [self.manifest, *state.rglob('*')]
+                    if path.is_file()}
+
+        before = saved_files()
+        self.assertTrue(any(path.suffix == '.restore' for path in before))
+        for path in (self.manifest, alias):
+            with self.subTest(path=path.name):
+                result = self.run_cli('--plan', 9, '--output', path)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn('campaign output already exists', result.stderr)
+                self.assertNotIn('Campaign plan ready', result.stdout)
+                self.assertEqual(saved_files(), before)
+        self.assertEqual(len(self.calls()), 2)
+
+        result = self.run_cli('--resume', self.manifest)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('--restore', self.calls()[2]['args'])
+        self.assertIn('--session=' + session, self.calls()[2]['args'])
+
     def test_fingerprint_plain_and_hex_generate_same_fragments(self):
         self.env['FINGERPRINT_SEGMENT_MAX'] = '1'
         results = []

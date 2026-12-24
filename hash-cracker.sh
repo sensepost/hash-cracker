@@ -67,7 +67,7 @@ function banner_center_line() {
 }
 
 function release_version_text() {
-    printf '%s' 'v6.16.1 "Potfile Setup"'
+    printf '%s' 'v6.16.2 "Campaign Safeguards"'
 }
 
 function release_label_text() {
@@ -727,6 +727,11 @@ function run_campaign_plan() {
     local -a campaign_args
 
     if ! campaign_acquire_lock "$output"; then
+        return 1
+    fi
+    # Check before planning: processors clean up their workspace paths on exit,
+    # which would delete the saved inputs of a campaign already stored here.
+    if ! python3 scripts/campaign.py require-new-output --output "$output"; then
         return 1
     fi
 
