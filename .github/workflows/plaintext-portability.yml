@@ -2,6 +2,8 @@ name: Plaintext Portability
 
 on:
   push:
+    branches: [master]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -21,7 +23,7 @@ jobs:
             runner: ubuntu-24.04
             architecture: x86_64
           - platform: macOS arm64
-            runner: macos-15
+            runner: macos-26
             architecture: arm64
     steps:
       - name: Checkout

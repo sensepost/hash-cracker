@@ -68,9 +68,11 @@ These are only needed for specific menu options.
   - Needed for option `17` (Markov password generation)
 
 The default smoke suite simulates Darwin on Linux and verifies the portable
-shell filesystem paths without invoking native helpers. Before closing a
-macOS release validation, run options `10`, `11`, and `17` on an Apple Silicon
-host with the bundled helpers available; Intel macOS is not a supported target.
+shell filesystem paths without invoking native helpers. CI also runs options
+`10`, `11`, and `17` with the bundled helpers and a stand-in for Hashcat, on Linux
+and on Apple Silicon with macOS 26. Before closing a macOS release validation, run
+option `12` with `pyenchant` and one job with a real Hashcat on an Apple Silicon
+host; Intel macOS is not a supported target.
 
 Notes:
 
@@ -459,7 +461,7 @@ make test-smoke
 - `make test-smoke` runs non-interactive menu and dry-run smoke checks.
 - `make coverage-python` measures first-party campaign coverage separately from Bash coverage.
 - CI installs the pinned lint and format tool releases with checksum verification.
-- CI runs the maintainer checks, campaign tests, and separate Bash/Python coverage jobs automatically on push and pull request; `workflow_dispatch` is available for a manual rerun.
+- CI runs the maintainer checks, campaign tests, and separate Bash/Python coverage jobs automatically on pull requests, `master`, and `v*` tags; `workflow_dispatch` is available for a manual rerun.
 
 ## License
 
