@@ -1,4 +1,5 @@
 """Byte-level contract for shared potfile and wordlist decoding."""
+import json
 import os
 import platform
 import subprocess
@@ -382,6 +383,100 @@ class PlaintextProcessorTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual((self.capture_dir / "input-1").read_bytes(), b":\n:\n:\n")
+
+    def test_exported_potfile_totals_match_a_fresh_recount(self):
+        start = b"h1:aaa\nh2:bbb\n"
+        incremental = "Stats refresh mode: incremental"
+        recount = "Stats refresh mode: full recount"
+        cases = (
+            # name, potfile before, change made while the job runs, refresh path
+            ("append", start, "printf 'h3:ddd\\nh4:aaa\\n' >>\"$P\"", incremental),
+            ("append to empty", b"", "printf 'h3:ddd\\n' >>\"$P\"", incremental),
+            (
+                "append without final newline",
+                start,
+                "printf 'h3:ddd\\nh4:eee' >>\"$P\"",
+                incremental,
+            ),
+            (
+                "append to incomplete line",
+                b"h1:aaa\nh2:bb",
+                "printf 'b\\nh3:ddd\\n' >>\"$P\"",
+                recount,
+            ),
+            (
+                "same-size replacement",
+                start,
+                "printf 'h1:ccc\\nh2:ccc\\n' >\"$P.new\"; mv \"$P.new\" \"$P\"",
+                recount,
+            ),
+            (
+                "delete and recreate",
+                start,
+                "rm \"$P\"; printf 'h1:ccc\\nh2:ccc\\n' >\"$P\"",
+                recount,
+            ),
+            (
+                "same-size edit in place",
+                start,
+                "printf 'h1:ccc\\nh2:ccc\\n' >\"$P\"",
+                recount,
+            ),
+            (
+                "larger replacement",
+                start,
+                "printf 'h1:x\\nh2:x\\nh3:x\\nh4:x\\nh5:x\\n' >\"$P\"",
+                recount,
+            ),
+            ("truncation", start, "printf 'h1:aaa\\n' >\"$P\"", recount),
+            (
+                "append after losing the cache",
+                start,
+                "rm \"$TMPDIR\"/hash-cracker-unique.*; printf 'h3:aaa\\n' >>\"$P\"",
+                recount,
+            ),
+            ("unchanged", start, ":", None),
+        )
+        export = self.root / "stats.json"
+        self.env["P"] = str(self.potfile)
+        for name, before, change, path in cases:
+            with self.subTest(name):
+                self.potfile.write_bytes(before)
+                self.hashcat_calls.unlink(missing_ok=True)
+                self.fake_hashcat.write_text(
+                    "#!/bin/sh\n"
+                    "set -eu\n"
+                    "[ ! -e \"$HASHCAT_CALLS\" ] || exit 0\n"
+                    ": >\"$HASHCAT_CALLS\"\n"
+                    f"{change}\n"
+                )
+                result = self.run_cli(
+                    "--stats-debug", "--stats-export", str(export), "--job", "1"
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertTrue(self.hashcat_calls.exists())
+                self.assertEqual(result.stderr, "")
+                after = self.potfile.read_bytes()
+                self.assertEqual(
+                    json.loads(export.read_text())["potfile_totals"],
+                    {
+                        "lines": after.count(b"\n"),
+                        "unique_plaintexts": len(
+                            {line.rsplit(b":", 1)[-1] for line in after.splitlines()}
+                        ),
+                        "bytes": len(after),
+                    },
+                )
+                # The first count of the session is always a full one.
+                refreshes = [
+                    line for line in result.stdout.splitlines() if "refresh mode" in line
+                ][1:]
+                if path is None:
+                    self.assertEqual(refreshes, [])
+                else:
+                    self.assertTrue(refreshes)
+                    for line in refreshes:
+                        self.assertIn(path, line)
 
     def test_linux_rulegen_exits_when_its_input_cannot_be_opened(self):
         self.use_enchant_stand_in()
