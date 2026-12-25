@@ -82,8 +82,8 @@ class RuleGen:
         # Preanalysis Password Patterns
         self.password_pattern = dict()
         self.password_pattern["insertion"] = re.compile('^[^a-z]*(?P<password>.+?)[^a-z]*$', re.IGNORECASE)
-        self.password_pattern["email"] = re.compile('^(?P<password>.+?)@[A-Z0-9.-]+\.[A-Z]{2,4}', re.IGNORECASE)
-        self.password_pattern["alldigits"] = re.compile('^(\d+)$', re.IGNORECASE)
+        self.password_pattern["email"] = re.compile(r'^(?P<password>.+?)@[A-Z0-9.-]+\.[A-Z]{2,4}', re.IGNORECASE)
+        self.password_pattern["alldigits"] = re.compile(r'^(\d+)$', re.IGNORECASE)
         self.password_pattern["allspecial"]= re.compile('^([^a-z0-9]+)$', re.IGNORECASE)
 
         ########################################################################
@@ -1031,9 +1031,9 @@ if __name__ == "__main__":
     header  = "                       _ \n"
     header += "     RuleGen %s    | |\n"  % VERSION
     header += "      _ __   __ _  ___| | _\n"
-    header += "     | '_ \ / _` |/ __| |/ /\n"
+    header += "     | '_ \\ / _` |/ __| |/ /\n"
     header += "     | |_) | (_| | (__|   < \n"
-    header += "     | .__/ \__,_|\___|_|\_\\\n"
+    header += "     | .__/ \\__,_|\\___|_|\\_\\\n"
     header += "     | |                    \n"
     header += "     |_| iphelix@thesprawl.org\n"
     header += "\n"
@@ -1083,7 +1083,10 @@ if __name__ == "__main__":
         parser.error("no passwords file specified")
         exit(1)
 
-    rulegen = RuleGen(language="en", providers=options.providers, basename=options.basename, threads=options.threads)
+    try:
+        rulegen = RuleGen(language="en", providers=options.providers, basename=options.basename, threads=options.threads)
+    except enchant.errors.DictNotFoundError:
+        raise SystemExit("[!] No English dictionary found: install one for enchant, for example hunspell-en-us")
 
     # Finetuning word generation
     rulegen.max_word_dist=options.maxworddist

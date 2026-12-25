@@ -25,24 +25,13 @@ else
         exit 1
     fi
     processor_require_candidates "$tmp" "PACK mask input" || exit 1
-    if [ "$MACHINE" == "Mac" ]; then
-        if ! processor_run python3 scripts/extensions/pack-mac/statsgen.py "$tmp" -o "$tmp2"; then
-            status_error "PACK statistics generation failed."
-            exit 1
-        fi
-        if ! processor_run python3 scripts/extensions/pack-mac/maskgen.py "$tmp2" --targettime 1000 --optindex -q --pps 14000000000 --minlength=2 -o "$tmp3"; then
-            status_error "PACK mask generation failed."
-            exit 1
-        fi
-    else
-        if ! processor_run python3 scripts/extensions/pack-linux/statsgen.py "$tmp" -o "$tmp2"; then
-            status_error "PACK statistics generation failed."
-            exit 1
-        fi
-        if ! processor_run python3 scripts/extensions/pack-linux/maskgen.py "$tmp2" --targettime 1000 --optindex -q --pps 14000000000 --minlength=2 -o "$tmp3"; then
-            status_error "PACK mask generation failed."
-            exit 1
-        fi
+    if ! processor_run python3 scripts/extensions/pack/statsgen.py "$tmp" -o "$tmp2"; then
+        status_error "PACK statistics generation failed."
+        exit 1
+    fi
+    if ! processor_run python3 scripts/extensions/pack/maskgen.py "$tmp2" --targettime 1000 --optindex -q --pps 14000000000 --minlength=2 -o "$tmp3"; then
+        status_error "PACK mask generation failed."
+        exit 1
     fi
     processor_require_candidates "$tmp3" "PACK mask output" || exit 1
 fi

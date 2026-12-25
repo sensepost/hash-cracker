@@ -135,9 +135,9 @@ if __name__ == "__main__":
     header  = "                       _ \n"
     header += "     PolicyGen %s  | |\n"  % VERSION
     header += "      _ __   __ _  ___| | _\n"
-    header += "     | '_ \ / _` |/ __| |/ /\n"
+    header += "     | '_ \\ / _` |/ __| |/ /\n"
     header += "     | |_) | (_| | (__|   < \n"
-    header += "     | .__/ \__,_|\___|_|\_\\\n"
+    header += "     | .__/ \\__,_|\\___|_|\\_\\\n"
     header += "     | |                    \n"
     header += "     |_| iphelix@thesprawl.org\n"
     header += "\n"
