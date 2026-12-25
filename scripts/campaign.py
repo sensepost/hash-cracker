@@ -1260,6 +1260,13 @@ def input_is_preserved(args: argparse.Namespace) -> int:
     return 1
 
 
+def write_lock_status(path: Path, status: str) -> None:
+    """Report the lock status in one step: the owner reads the file once it exists."""
+    temporary_path = path.with_name(f"{path.name}.tmp")
+    temporary_path.write_text(f"{status}\n", encoding="utf-8")
+    os.replace(temporary_path, path)
+
+
 def hold_campaign_lock(args: argparse.Namespace) -> int:
     """Hold an exclusive campaign lock until its shell owner releases it."""
     manifest_path = Path(args.manifest).expanduser().resolve(strict=False)
@@ -1280,9 +1287,9 @@ def hold_campaign_lock(args: argparse.Namespace) -> int:
         try:
             fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            ready_path.write_text("busy\n", encoding="utf-8")
+            write_lock_status(ready_path, "busy")
             return 1
-        ready_path.write_text("acquired\n", encoding="utf-8")
+        write_lock_status(ready_path, "acquired")
         while not release_path.exists():
             try:
                 os.kill(args.owner, 0)

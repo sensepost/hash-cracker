@@ -190,7 +190,8 @@ class PlaintextProcessorTests(unittest.TestCase):
         self.common_substr.write_text(
             "#!/bin/sh\n"
             "set -eu\n"
-            "cp \"$4\" \"$PREPROCESS_CAPTURE\"\n"
+            "for path do :; done\n"
+            "cp \"$path\" \"$PREPROCESS_CAPTURE\"\n"
             "printf 'generated\\n'\n"
         )
         self.common_substr.chmod(0o700)
@@ -235,7 +236,7 @@ class PlaintextProcessorTests(unittest.TestCase):
             HASHCAT_CAPTURE_DIR=str(self.capture_dir),
             PREPROCESS_CAPTURE=str(self.preprocess_capture),
             TMPDIR=str(self.tmp_dir),
-            LC_ALL="C",
+            LC_ALL="en_US.UTF-8",
             NO_COLOR="1",
             PYTHONDONTWRITEBYTECODE="1",
         )
@@ -288,6 +289,31 @@ class PlaintextProcessorTests(unittest.TestCase):
             b"password\n\xc3\xa9\n",
         )
         self.assertEqual(len(self.hashcat_calls.read_text().splitlines()), 10)
+
+    def test_jobs_accept_passwords_and_usernames_that_are_not_utf8(self):
+        self.hashlist.write_bytes(b"HOST\\Andr\xe9:500:aa:bb:::\nzoe:501:aa:cc:::\n")
+        self.potfile.write_bytes(
+            b"hash:zebra1\nhash:$HEX[436166e931]\nhash:\xe9t\xe9\nhash:Zebra2\nhash:apple\n"
+        )
+        words = b"Caf\xe91\nZebra2\napple\nzebra1\n\xe9t\xe9\n"
+
+        for job, expected in (
+            (9, words),
+            (10, words),
+            (11, words),
+            (16, b"Andr\xe9\nzoe\n"),
+            (19, b"Caf\xe9\nZebra\napple\nzebra\n\xe9t\xe9\n"),
+        ):
+            with self.subTest(job=job):
+                result = self.run_job(job)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(result.stderr, "")
+                source = self.capture_dir / "input-1"
+                if job in (10, 11):
+                    source = self.preprocess_capture
+                self.assertEqual(source.read_bytes(), expected)
+                self.assertEqual(list(self.tmp_dir.iterdir()), [])
+                self.hashcat_calls.unlink()
 
     def test_jobs_16_17_and_19_send_each_candidate_once(self):
         self.hashlist.write_text(
@@ -502,6 +528,8 @@ class PlaintextProcessorTests(unittest.TestCase):
         cases = (
             # name, potfile before, change made while the job runs, refresh path
             ("append", start, "printf 'h3:ddd\\nh4:aaa\\n' >>\"$P\"", incremental),
+            ("append not UTF-8", start, "printf 'h3:\\351t\\351\\n' >>\"$P\"", incremental),
+            ("not UTF-8", b"h1:\xe9\nh2:bbb\n", "printf 'h1:aaa\\n' >\"$P\"", recount),
             ("append to empty", b"", "printf 'h3:ddd\\n' >>\"$P\"", incremental),
             (
                 "append without final newline",

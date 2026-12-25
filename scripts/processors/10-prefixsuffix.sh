@@ -31,7 +31,7 @@ else
         exit 1
     fi
     if ! {
-        sort "$tmp" | tee "$tmp2" &>/dev/null \
+        LC_ALL=C sort "$tmp" | tee "$tmp2" &>/dev/null \
             && "$common_substr_bin" -n -p -f "$tmp2" >"$tmp3" \
             && "$common_substr_bin" -n -s -f "$tmp2" >"$tmp4" \
             && rm -f -- "$tmp2" "$tmp"

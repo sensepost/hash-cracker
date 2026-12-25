@@ -1195,6 +1195,12 @@ if ! cmp -s "$CAMPAIGN_LOCK_SNAPSHOT" "$CAMPAIGN_PATH"; then
     fail_with_log "competing campaign execution changed the manifest" "$LAST_LOG"
 fi
 
+# A lock helper that never reports is not another owner. Skip the real waiting time.
+run_case campaign_lock_timeout bash -lc "source '$REPO_ROOT/hash-cracker.sh'; sleep() { :; }; python3() { if [ \"\$2\" = lock-hold ]; then exec sleep 60; fi; command python3 \"\$@\"; }; campaign_acquire_lock '$CAMPAIGN_PATH'"
+assert_rc_eq 1
+assert_contains "Timed out while waiting for the campaign ownership lock: $CAMPAIGN_PATH"
+assert_not_contains "already owned by another process"
+
 CAMPAIGN_DRYRUN_SNAPSHOT="$TMP_DIR/dryrun-campaign.snapshot"
 cp "$CAMPAIGN_PATH" "$CAMPAIGN_DRYRUN_SNAPSHOT"
 run_case campaign_dryrun_execute bash -lc "./hash-cracker.sh --dry-run --execute '$CAMPAIGN_PATH'"
@@ -1882,8 +1888,8 @@ run_case common_substring_helper_failure bash -lc "COMMON_SUBSTR_FAIL=1 ./hash-c
 assert_rc_eq 1
 assert_contains "Common-substring helper preprocessing failed."
 assert_not_contains "Substring processing done"
-if ! grep -Fq '"release": "v6.16.9 \"Ignored Campaign Files\""' "$PRESET_STATS_EXPORT_PATH"; then
-    fail_with_log "preset stats export missing v6.16.9 release marker" "$PRESET_STATS_EXPORT_PATH"
+if ! grep -Fq '"release": "v6.16.10 \"macOS Reliability\""' "$PRESET_STATS_EXPORT_PATH"; then
+    fail_with_log "preset stats export missing v6.16.10 release marker" "$PRESET_STATS_EXPORT_PATH"
 fi
 
 echo "[smoke] invalid --job selection fails clearly"

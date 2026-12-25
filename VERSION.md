@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+## v6.16.10 - macOS Reliability
+
+### Fixed
+
+- A campaign no longer reports by mistake that another process owns it. On a busy
+  machine, hash-cracker could read the lock status before it was written, and then
+  refused to start. If the lock check takes too long, the message now says so.
+  (#146)
+- Prefix/suffix job 10, common-substring job 11, and username job 16 keep passwords
+  and usernames that are not valid UTF-8 as they are. On macOS, jobs 10 and 11
+  silently changed them, and so tried the wrong candidates. Job 16 stopped with an
+  error. The unique password count could be too low. (#129)
+- Session log names contain the process ID on macOS, as documented. Two sessions
+  started in the same second shared one log. (#130)
+
+### Changed
+
+- CI runs the campaign tests on Apple Silicon with macOS 26 as well. (#131)
+
 ## v6.16.9 - Ignored Campaign Files
 
 ### Fixed
