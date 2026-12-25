@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## v6.16.9 - Ignored Campaign Files
+
+### Fixed
+
+- Git ignores campaign files and all `*.pot` files, so `git add .` no longer
+  stages cracked passwords from a campaign in the repository. The README example
+  now writes its campaign to the ignored `working/` directory. (#128)
+
 ## v6.16.8 - Unique Candidates
 
 ### Fixed

@@ -67,7 +67,7 @@ function banner_center_line() {
 }
 
 function release_version_text() {
-    printf '%s' 'v6.16.8 "Unique Candidates"'
+    printf '%s' 'v6.16.9 "Ignored Campaign Files"'
 }
 
 function release_label_text() {

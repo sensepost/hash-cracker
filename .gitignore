@@ -1,5 +1,9 @@
 working/
-hash-cracker.pot
+*.pot
+# Campaign files hold cracked passwords, paths and command lines.
+campaign*.json
+.campaign*.json.*.tmp
+*.state/
 hash-cracker.conf
 .DS_Store
 input
