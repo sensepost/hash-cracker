@@ -285,9 +285,46 @@ class PlaintextProcessorTests(unittest.TestCase):
         )
         self.assertEqual(
             (self.capture_dir / "input-1").read_bytes(),
-            b"password\npassword\n\xc3\xa9\n",
+            b"password\n\xc3\xa9\n",
         )
         self.assertEqual(len(self.hashcat_calls.read_text().splitlines()), 10)
+
+    def test_jobs_16_17_and_19_send_each_candidate_once(self):
+        self.hashlist.write_text(
+            "HOST1\\Administrator:500:aa:bb:::\n"
+            "HOST2\\Administrator:500:aa:cc:::\n"
+            "HOST2\\backup:1001:aa:dd:::\n"
+            "backup:1001:aa:ee:::\n"
+        )
+        # Digits only: the empty base word makes Hashcat try the masks alone.
+        passwords = [f"Summer{year}" for year in range(2000, 2025)] + ["123456"]
+        self.potfile.write_text("".join(f"hash:{word}\n" for word in passwords))
+        markov_helper = self.root / "mkpass"
+        markov_helper.write_text(
+            "#!/bin/sh\nprintf 'red\\nblue\\nred\\n\\303\\251\\nblue\\nred\\n'\n"
+        )
+        markov_helper.chmod(0o700)
+        self.env["MKPASS_BIN"] = str(markov_helper)
+
+        for job, arguments, input_data, calls, expected in (
+            (16, ("--job", "16"), None, 29, b"Administrator\nbackup\n"),
+            (17, (), "17\np\n2\n6\nn\n0\n", 1, b"blue\nred\n\xc3\xa9\n"),
+            (19, ("--job", "19"), None, 10, b"\nSummer\n"),
+        ):
+            with self.subTest(job=job):
+                self.hashcat_calls.unlink(missing_ok=True)
+                result = self.run_cli(*arguments, input_data=input_data)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(
+                    len(self.hashcat_calls.read_text().splitlines()), calls
+                )
+                for call in range(1, calls + 1):
+                    self.assertEqual(
+                        (self.capture_dir / f"input-{call}").read_bytes(), expected
+                    )
+                if job == 17:
+                    self.assertIn("Markov passwords: 3 unique of 6", result.stdout)
+                self.assertEqual(list(self.tmp_dir.iterdir()), [])
 
     def use_enchant_stand_in(self):
         """Provide the pyenchant calls PACK rulegen makes, without its dictionaries."""
@@ -601,12 +638,17 @@ class PlaintextProcessorTests(unittest.TestCase):
 
         with self.subTest(job=17):
             self.hashcat_calls.unlink(missing_ok=True)
-            # Potfile, minimum length 2, 20 passwords, no rules, then quit.
-            result = self.run_cli(input_data="17\np\n2\n20\nn\n0\n")
+            # Potfile, minimum length 2, 500 passwords, no rules, then quit.
+            result = self.run_cli(input_data="17\np\n2\n500\nn\n0\n")
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("Markov-chain processing done", result.stdout)
             generated = (self.capture_dir / "input-1").read_text().splitlines()
-            self.assertEqual(len(generated), 20)
+            # Four short passwords cannot give 500 different ones.
+            self.assertIn(
+                f"Markov passwords: {len(generated)} unique of 500", result.stdout
+            )
+            self.assertEqual(len(generated), len(set(generated)))
+            self.assertTrue(0 < len(generated) < 500)
             for password in generated:
                 self.assertRegex(password, r"\A[bluerd0245]{2,}\Z")
             self.assertEqual(list(self.tmp_dir.iterdir()), [])

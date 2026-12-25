@@ -15,13 +15,13 @@ trap 'processor_cleanup "$tmp"' EXIT
 
 # Logic
 if dry_run_enabled; then
-    dryrun_note "would extract usernames from $HASHLIST into $tmp"
+    dryrun_note "would extract unique usernames from $HASHLIST into $tmp"
 elif campaign_reuse_preserved_inputs "$tmp"; then
     :
 elif [ "${CAMPAIGN_INPUT_REUSE_ERROR:-0}" -ne 0 ]; then
     exit 1
 else
-    if ! cat "$HASHLIST" | cut -d '\' -f2 | awk -F: '{print $1}' >"$tmp"; then
+    if ! cat "$HASHLIST" | cut -d '\' -f2 | awk -F: '{print $1}' | LC_ALL=C sort -u >"$tmp"; then
         status_error "Username extraction failed."
         exit 1
     fi

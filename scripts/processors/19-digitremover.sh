@@ -15,7 +15,7 @@ trap 'processor_cleanup "$tmp"' EXIT
 
 # Digitfilter
 if dry_run_enabled; then
-    dryrun_note "would generate digit-stripped candidate list from $POTFILE into $tmp"
+    dryrun_note "would generate unique digit-stripped candidates from $POTFILE into $tmp"
 elif campaign_reuse_preserved_inputs "$tmp"; then
     :
 elif [ "${CAMPAIGN_INPUT_REUSE_ERROR:-0}" -ne 0 ]; then
@@ -25,7 +25,7 @@ else
         status_error "Digit-removal source potfile is missing: $POTFILE"
         exit 1
     fi
-    if ! processor_extract_plaintexts "$POTFILE" | LC_ALL=C sed 's/[0-9]//g' >"$tmp"; then
+    if ! processor_extract_plaintexts "$POTFILE" | LC_ALL=C sed 's/[0-9]//g' | LC_ALL=C sort -u >"$tmp"; then
         status_error "Unable to decode potfile candidates for digit removal."
         exit 1
     fi
