@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## v6.16.8 - Unique Candidates
+
+### Fixed
+
+- Username job 16, Markov job 17, and digit remover job 19 send each candidate to
+  Hashcat only once. Duplicates repeated the same work, in jobs 16 and 19 for
+  every rule and mask. Job 17 can now try fewer passwords than requested, and
+  shows how many are unique. (#127)
+
 ## v6.16.7 - Private PACK Work Directory
 
 ### Security

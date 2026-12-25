@@ -40,20 +40,21 @@ read_prompt "Amount of passwords to create: " AMOUNT "Unable to read the Markov 
 if dry_run_enabled; then
     dryrun_note "would extract unique source words from $LIST into $tmp"
     if [ "$MACHINE" == "Mac" ]; then
-        dryrun_note "would run mkpass-mac with ngram=$NGRAM amount=$AMOUNT into $tmp2"
+        dryrun_note "would run mkpass-mac with ngram=$NGRAM amount=$AMOUNT and save unique passwords into $tmp2"
     else
-        dryrun_note "would run mkpass-linux with ngram=$NGRAM amount=$AMOUNT into $tmp2"
+        dryrun_note "would run mkpass-linux with ngram=$NGRAM amount=$AMOUNT and save unique passwords into $tmp2"
     fi
 else
     if ! processor_extract_plaintexts "$LIST" "$plaintext_source" | LC_ALL=C sort -u | tee "$tmp" &>/dev/null; then
         status_error "Markov source extraction failed."
         exit 1
     fi
-    if ! "$mkpass_bin" -infile "$tmp" -ngram "$NGRAM" -m "$AMOUNT" | tee "$tmp2" &>/dev/null; then
+    if ! "$mkpass_bin" -infile "$tmp" -ngram "$NGRAM" -m "$AMOUNT" | LC_ALL=C sort -u >"$tmp2"; then
         status_error "Markov helper failed."
         exit 1
     fi
     processor_require_file "$tmp2" "Markov output" || exit 1
+    status_heading "Markov passwords: $(wc -l <"$tmp2" | tr -d '[:space:]') unique of $AMOUNT requested."
     rm -f -- "$tmp"
 fi
 
