@@ -67,7 +67,7 @@ function banner_center_line() {
 }
 
 function release_version_text() {
-    printf '%s' 'v6.16.5 "Accurate Potfile Counts"'
+    printf '%s' 'v6.16.6 "Complete Campaign Cleanup"'
 }
 
 function release_label_text() {
@@ -850,6 +850,11 @@ function run_campaign_execute() {
         return 1
     fi
     if ! validate_stats_export_path; then
+        return 1
+    fi
+    # Before validation, so an update or a changed input cannot keep plaintext
+    # files of completed steps on disk.
+    if ! python3 scripts/campaign.py cleanup --manifest "$manifest"; then
         return 1
     fi
     campaign_artifact_args

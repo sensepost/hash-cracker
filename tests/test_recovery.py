@@ -110,6 +110,88 @@ class RecoveryTests(unittest.TestCase):
         self.assertFalse(any(path.exists() for path in paths))
         self.assertEqual(campaign.load_manifest(str(self.manifest))['steps'][0]['generated_inputs'], [])
 
+    def complete_step_with_blocked_deletion(self, error):
+        workspace = campaign.campaign_state_dir(str(self.manifest)) / 'workspace'
+        blocked, removable = workspace / 'a-blocked', workspace / 'b-removable'
+        for path in (blocked, removable):
+            path.write_bytes(b'candidate\n')
+        campaign.register_generated_inputs(self.args(path=[str(blocked), str(removable)]))
+        self.start_and_record()
+        campaign.command_finish(self.args(state='completed', exit_code=1, duration=1))
+        original_unlink = Path.unlink
+
+        def fail_unlink(path, *args, **kwargs):
+            if path == blocked:
+                raise error
+            return original_unlink(path, *args, **kwargs)
+
+        with mock.patch.object(Path, 'unlink', fail_unlink):
+            with self.assertRaises((campaign.CampaignError, KeyboardInterrupt)) as raised:
+                campaign.update_step(self.args(
+                    state='completed', exit_code=0, duration=1, commands_file=None))
+            stopped = campaign.load_manifest(str(self.manifest))
+            if isinstance(error, OSError):
+                with self.assertRaisesRegex(campaign.CampaignError, 'could not be deleted'):
+                    campaign.retry_cleanup(self.args())
+        self.assertEqual(stopped['status'], 'completed')
+        self.assertEqual(stopped['steps'][0]['state'], 'completed')
+        self.assertTrue(blocked.is_file())
+        return blocked, removable, stopped['steps'][0], raised.exception
+
+    def assert_retry_deletes(self, *paths):
+        with contextlib.redirect_stdout(output := io.StringIO()):
+            campaign.retry_cleanup(self.args())
+            campaign.retry_cleanup(self.args())
+        self.assertEqual(output.getvalue().count('Deleted generated files'), 1)
+        self.assertFalse(any(path.exists() for path in paths))
+        manifest = campaign.load_manifest(str(self.manifest))
+        self.assertEqual(manifest['steps'][0]['pending_cleanup'], [])
+        self.assertEqual(campaign.next_step(self.args()), 2)
+
+    def test_failed_input_deletion_is_kept_and_retried(self):
+        blocked, removable, step, error = self.complete_step_with_blocked_deletion(
+            PermissionError(13, 'deletion blocked'))
+        self.assertIn(f'{blocked}: deletion blocked', str(error))
+        self.assertFalse(removable.exists(), 'one failure must not stop other deletions')
+        self.assertEqual(step['pending_cleanup'], [str(blocked)])
+        self.assertEqual(step['generated_inputs'], [])
+        self.assert_retry_deletes(blocked, removable)
+
+    def test_process_stopped_during_input_deletion_is_retried(self):
+        blocked, removable, step, _ = self.complete_step_with_blocked_deletion(
+            KeyboardInterrupt())
+        self.assertEqual(step['pending_cleanup'], [str(blocked), str(removable)])
+        self.assert_retry_deletes(blocked, removable)
+
+    def test_cleanup_deletes_only_files_of_completed_steps(self):
+        workspace = campaign.campaign_state_dir(str(self.manifest)) / 'workspace'
+        work = workspace / 'step-001-pack-0.work'
+        work.mkdir()
+        own = [workspace / 'step-001-raw-0', work / 'analysis.word']
+        other = [workspace / 'step-0011-raw-0', workspace / 'step-002-raw-0']
+        for path in own + other:
+            path.write_bytes(b'candidate\n')
+        campaign.retry_cleanup(self.args())
+        self.assertTrue(all(path.is_file() for path in own + other), 'step is not completed')
+
+        campaign.update_step(self.args(
+            state='completed', exit_code=0, duration=1, commands_file=None))
+        self.assertFalse(any(path.exists() for path in own))
+        self.assertFalse(work.exists())
+        self.assertTrue(all(path.is_file() for path in other))
+
+    def test_pending_cleanup_cannot_leave_private_state(self):
+        outside = self.root / 'outside'
+        outside.write_text('keep\n')
+        for value in ([str(outside)], [7], str(outside)):
+            with self.subTest(value=value):
+                manifest = json.loads(self.manifest.read_text())
+                manifest['steps'][0]['pending_cleanup'] = value
+                self.manifest.write_text(json.dumps(manifest))
+                with self.assertRaisesRegex(campaign.CampaignError, 'pending cleanup'):
+                    campaign.retry_cleanup(self.args())
+                self.assertTrue(outside.is_file())
+
     def test_started_legacy_step_without_preserved_inputs_fails_closed(self):
         with contextlib.redirect_stdout(io.StringIO()):
             campaign.command_start(self.args())

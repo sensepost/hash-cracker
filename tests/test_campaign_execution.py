@@ -32,6 +32,8 @@ if stop == 'kill-resume' and '--restore' in sys.argv:
     restore = next(arg.split('=', 1)[1] for arg in sys.argv if arg.startswith('--restore-file-path='))
     pathlib.Path(restore).unlink(missing_ok=True)
     os.kill(os.getppid(), signal.SIGKILL)
+if stop == 'lock-workspace':
+    pathlib.Path(next(iter(inputs))).parent.chmod(0o500)
 if len(prior) == 1:
     if stop == 'kill': os.kill(os.getppid(), signal.SIGKILL)
     if stop in ('3', '4', '2', '7', 'no-restore'):
@@ -361,6 +363,38 @@ os.execv({sys.executable!r}, [{sys.executable!r}, *args])
                 step = json.loads(manifest.read_text())['steps'][0]
                 self.assertEqual(step['state'], 'completed')
                 self.assertEqual(len(self.calls()), 1)
+
+    @unittest.skipIf(os.geteuid() == 0, 'root ignores directory permissions')
+    def test_resume_deletes_files_that_a_completed_step_left(self):
+        cases = [('unchanged', 0, 'Campaign has no incomplete steps'),
+                 ('changed-input', 1, 'changed')]
+        for name, expected_rc, message in cases:
+            with self.subTest(name):
+                manifest = self.root / f'{name}.json'
+                self.env['FIXTURE_STOP'] = 'lock-workspace'
+                self.plan(job=14, path=manifest)
+                result = self.run_cli('--execute', manifest)
+                output = result.stdout + result.stderr
+                self.assertEqual(result.returncode, 1, output)
+                self.assertIn('could not be deleted', output)
+                step = json.loads(manifest.read_text())['steps'][0]
+                self.assertEqual(step['state'], 'completed')
+                workspace = Path(f'{manifest}.state') / 'workspace'
+                left = sorted(str(path) for path in workspace.resolve().iterdir())
+                self.assertTrue(left)
+                self.assertEqual(step['pending_cleanup'], left)
+                calls = len(self.calls())
+
+                if name == 'changed-input':
+                    (self.root / 'words').write_text('changed\n')
+                resumed = self.run_cli('--resume', manifest)
+                output = resumed.stdout + resumed.stderr
+                self.assertEqual(resumed.returncode, expected_rc, output)
+                self.assertIn(message, output)
+                self.assertEqual(list(workspace.iterdir()), [])
+                step = json.loads(manifest.read_text())['steps'][0]
+                self.assertEqual(step['pending_cleanup'], [])
+                self.assertEqual(len(self.calls()), calls, 'cleanup must not run Hashcat')
 
     def test_fingerprint_plain_and_hex_generate_same_fragments(self):
         self.env['FINGERPRINT_SEGMENT_MAX'] = '1'
