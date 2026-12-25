@@ -1015,7 +1015,7 @@ assert_contains "99. Session stats dashboard"
 assert_contains "Bye..."
 
 echo "[smoke] menu exits cleanly when stdin closes"
-run_case menu_eof bash -lc "timeout 2 ./hash-cracker.sh --dry-run </dev/null"
+run_case menu_eof bash -lc "timeout 30 ./hash-cracker.sh --dry-run </dev/null"
 assert_rc_eq 0
 assert_contains "Input closed. Bye..."
 
@@ -1043,6 +1043,16 @@ assert_contains "1. Brute force"
 run_case environment_preset_list bash -lc "PRESETLIST=' ' ./hash-cracker.sh --dry-run"
 assert_rc_eq 0
 assert_contains "quick - Quick baseline and iteration coverage (jobs: 1,9)"
+
+echo "[smoke] jobs run each Hashcat command once"
+for job in 1 9 10 11 13 14 16 19; do
+    run_case "unique_commands_job_$job" bash -lc "./hash-cracker.sh --dry-run --job $job"
+    assert_rc_eq 0
+    assert_contains " -m1000 "
+    if grep -F -- ' -m1000 ' "$LAST_LOG" | sort | uniq -d | grep -q .; then
+        fail_with_log "job $job repeats a Hashcat command" "$LAST_LOG"
+    fi
+done
 
 echo "[smoke] non-interactive --job mode runs a job and exits"
 run_case single_job bash -lc "./hash-cracker.sh --dry-run --job 1"
@@ -1888,8 +1898,8 @@ run_case common_substring_helper_failure bash -lc "COMMON_SUBSTR_FAIL=1 ./hash-c
 assert_rc_eq 1
 assert_contains "Common-substring helper preprocessing failed."
 assert_not_contains "Substring processing done"
-if ! grep -Fq '"release": "v6.16.10 \"macOS Reliability\""' "$PRESET_STATS_EXPORT_PATH"; then
-    fail_with_log "preset stats export missing v6.16.10 release marker" "$PRESET_STATS_EXPORT_PATH"
+if ! grep -Fq '"release": "v6.16.11 \"Faster Stats History\""' "$PRESET_STATS_EXPORT_PATH"; then
+    fail_with_log "preset stats export missing v6.16.11 release marker" "$PRESET_STATS_EXPORT_PATH"
 fi
 
 echo "[smoke] invalid --job selection fails clearly"

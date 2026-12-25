@@ -617,6 +617,63 @@ class PlaintextProcessorTests(unittest.TestCase):
                     for line in refreshes:
                         self.assertIn(path, line)
 
+    def test_json_text_keeps_non_ascii_characters(self):
+        text = 'caf\u00e9 \u20ac "C:\\new"\n\r\t\x01\x1f\x7f'
+        result = subprocess.run(
+            ["/bin/bash", "-c", 'source hash-cracker.sh; json_escape "$1"', "_", text],
+            cwd=REPO, env=self.env, capture_output=True, timeout=60,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(b'"' + result.stdout + b'"'), text)
+
+    def test_export_includes_a_long_log_history(self):
+        logs = self.root / "logs \u00e9"
+        logs.mkdir()
+        self.env["SESSION_LOG_DIR"] = str(logs)
+        stamp = "2026-01-01 00:00:00+0000"
+        lines, history = [], []
+        for number in range(5000):
+            message = (
+                f"Session stats: new +{number} lines, -2 unique, +7 bytes | total cracked "
+                f"passwords in potfile: {number + 5} lines | input hashes: 4 unique"
+            )
+            lines.append(f"[{stamp}] {message}")
+            history.append(
+                {
+                    "timestamp": stamp,
+                    "message": message,
+                    "session": {
+                        "new_cracks_lines": number, "new_unique": -2, "growth_bytes": 7,
+                    },
+                    "potfile": {"total_cracked_lines": number + 5},
+                    "input_hashes": {"unique": 4},
+                }
+            )
+        message = 'caf\u00e9 "C:\\new" & %s\ttab \x01\x1f\x7f\r'
+        lines += [f"[{stamp}] {message}", message, ""]
+        history += [
+            {"timestamp": stamp, "message": message},
+            {"timestamp": "", "message": message},
+            {"timestamp": "", "message": ""},
+        ]
+        older = logs / "session-20260101-000000-1.log"
+        newer = logs / "session-20260102-000000-1.log"
+        older.write_bytes("".join(f"{line}\n" for line in lines[:4000]).encode())
+        newer.write_bytes("".join(f"{line}\n" for line in lines[4000:]).encode())
+        for index, entry in enumerate(history):
+            entry["source"] = str(older if index < 4000 else newer)
+        self.potfile.write_bytes(b"hash:password\n")
+        export = self.root / "stats \u00e9.json"
+
+        # The time limit of run_cli applies: a slow exporter needs a minute or more.
+        result = self.run_cli(
+            "--stats-export", str(export), "--stats-export-scope", "all", "--job", "99"
+        )
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(json.loads(export.read_text("utf-8"))["history"], history)
+
     def test_linux_rulegen_exits_when_its_input_cannot_be_opened(self):
         self.use_enchant_stand_in()
         result = subprocess.run(

@@ -90,7 +90,7 @@ The file must live in the repository root and define these settings:
 - `DEVICE` - value passed to `hashcat -d`
 - `HASHTYPE` - hash mode, for example `1000` for NTLM
 - `HASHLIST` - file containing target hashes
-- `POTFILE` - path to an existing readable/writable potfile
+- `POTFILE` - path to the potfile; a normal run creates it when it is missing
 - `WORDLIST` - primary wordlist path
 - `WORDLIST2` - secondary wordlist path used by combinator-style workflows
 
@@ -164,8 +164,10 @@ List available jobs and exit:
 Run one job non-interactively:
 
 ```bash
-./hash-cracker.sh --job 8
+./hash-cracker.sh --job 1
 ```
+
+This works for jobs `1`, `9`-`14`, `16`, `19`, and `99`. The other jobs ask questions and need a terminal. Jobs `9`-`14` and `19` also need cracked passwords in the potfile.
 
 List built-in presets:
 

@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## v6.16.11 - Faster Stats History
+
+### Fixed
+
+- `--stats-export-scope all` exports a long log history in well under a second.
+  5,000 log lines took about a minute, at every menu refresh. (#133)
+- On macOS, the stats export keeps non-ASCII characters in file names and log
+  messages. It replaced them with wrong codes. (#133)
+- Brute-force job 1 no longer runs the mask `?l?l?l?l?l?d?d?d?d` twice. (#134)
+
+### Changed
+
+- The README shows a job that runs without a terminal, lists the jobs that do, and
+  explains that a normal run creates a missing potfile. (#132)
+
 ## v6.16.10 - macOS Reliability
 
 ### Fixed
