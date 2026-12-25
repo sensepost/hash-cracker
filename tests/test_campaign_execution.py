@@ -80,6 +80,25 @@ class CampaignExecutionTests(unittest.TestCase):
         result = self.run_cli('--plan', job, '--output', path or self.manifest)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def status(self, *expected, path=None):
+        """Read the status, which must leave the campaign and its files alone."""
+        path = path or self.manifest
+        files = [path, *sorted(Path(f'{path}.state').rglob('*'))]
+        before = [(file.stat().st_mtime_ns, file.is_file() and file.read_bytes()) for file in files]
+        # The status needs no configuration.
+        result = subprocess.run(
+            ['/bin/bash', './hash-cracker.sh', '--campaign-status', str(path)], cwd=REPO,
+            env=dict(self.env, HASH_CRACKER_CONFIG=str(self.root / 'missing')),
+            capture_output=True, text=True, timeout=90)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stderr, '')
+        for text in expected:
+            self.assertIn(text, result.stdout)
+        self.assertEqual([path, *sorted(Path(f'{path}.state').rglob('*'))], files)
+        self.assertEqual(
+            [(file.stat().st_mtime_ns, file.is_file() and file.read_bytes()) for file in files], before)
+        return result.stdout
+
     def test_slow_lock_status_does_not_look_like_another_owner(self):
         # Leave every file empty for a moment before its text is written.
         modules = self.root / 'modules'
@@ -117,8 +136,20 @@ class CampaignExecutionTests(unittest.TestCase):
     def check_stop_resume(self, stop, expected_rc, resumable):
         self.env['FIXTURE_STOP'] = stop
         self.plan()
+        self.status('| status: planned | steps: 0/1 completed', 'commands: 0/17',
+                    f'Start it with: ./hash-cracker.sh --execute {self.manifest}')
         result = self.run_cli('--execute', self.manifest)
         self.assertEqual(result.returncode, expected_rc, result.stdout + result.stderr)
+        if stop == 'kill':
+            state, details = 'failed', 'command 2: stopped without a result, started '
+        elif resumable:
+            state, details = 'paused', f'command 2: interrupted (exit {stop}), checkpoint available'
+        else:
+            state, details = 'failed', f"command 2: failed (exit {stop if stop != 'no-restore' else 3})"
+        output = self.status(f'| status: {state} | steps: 0/1 completed', 'commands: 1/17', details,
+                             'No process is working on this campaign.',
+                             f'Continue it with: ./hash-cracker.sh --resume {self.manifest}')
+        self.assertEqual(', no checkpoint' in output, stop == 'kill')
         stopped = json.loads(self.manifest.read_text())
         step = stopped['steps'][0]
         command = step['commands'][1]
@@ -159,6 +190,9 @@ class CampaignExecutionTests(unittest.TestCase):
             self.assertEqual(outcomes[1]['outcome'], 'completed')
             self.assertEqual(outcomes[1]['exit_code'], 1)
             self.assertNotEqual(outcomes[0]['session'], outcomes[1]['session'])
+        output = self.status('| status: completed | steps: 1/1 completed', 'commands: 17/17',
+                             'All steps are completed.')
+        self.assertNotIn('command 2:', output)
         self.assertEqual(completed['state'], 'completed')
         self.assertEqual(completed['generated_inputs'], [])
         self.assertFalse(list((Path(str(self.manifest) + '.state') / 'workspace').rglob('*')))
@@ -196,6 +230,8 @@ class CampaignExecutionTests(unittest.TestCase):
                     for item in manifest['steps'][0]['generated_inputs']
                 }
 
+                self.status(f'interrupted (exit {stop}), checkpoint missing',
+                            'This campaign cannot be resumed', path=path)
                 resumed = self.run_cli('--resume', path)
                 self.assertNotEqual(resumed.returncode, 0, resumed.stdout + resumed.stderr)
                 self.assertIn('campaign checkpoint is missing', resumed.stdout + resumed.stderr)

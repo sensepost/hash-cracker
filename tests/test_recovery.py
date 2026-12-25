@@ -413,6 +413,47 @@ class RecoveryTests(unittest.TestCase):
         loaded = campaign.load_manifest(str(self.manifest))
         self.assertEqual(loaded['steps'][0]['commands'][0]['attempt_outcomes'], [])
 
+    def test_status_finds_the_process_that_owns_the_campaign(self):
+        def status():
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                campaign.print_status(self.args())
+            return output.getvalue()
+
+        command = self.start_and_record()
+        state = campaign.campaign_state_dir(str(self.manifest))
+        self.assertIn('| status: running |', status())
+        self.assertIn(f"command 1: stopped without a result, started {command['started_at']}, "
+                      'no checkpoint\n', status())
+        self.assertIn('No process is working on this campaign.', status())
+        ready = state / f'lock-ready-{os.getpid()}-1'
+        ready.write_text('busy\n')
+        self.assertIn('No process is working on this campaign.', status())
+        ready.write_text('acquired\n')
+        self.assertIn(f'Process {os.getpid()} is working on this campaign now.', status())
+        self.assertIn(f"command 1: running since {command['started_at']}, no checkpoint\n", status())
+        Path(command['restore_file']).write_text('checkpoint')
+        self.assertIn(f"command 1: running since {command['started_at']}, checkpoint available\n", status())
+        ready.unlink()
+        # A killed owner leaves its file behind.
+        killed = subprocess.Popen(['true'])
+        killed.wait()
+        for pid in (killed.pid, '9' * 40, 'x'):
+            (state / f'lock-ready-{pid}-1').write_text('acquired\n')
+        self.assertIn('No process is working on this campaign.', status())
+
+    def test_status_reads_manifests_without_attempt_history(self):
+        manifest = json.loads(self.manifest.read_text())
+        manifest['schema_version'] = '1'
+        manifest['status'] = 'paused'
+        step = manifest['steps'][0]
+        step['state'] = 'interrupted'
+        step['commands'][0] = {'state': 'failed', 'exit_code': 2, 'duration_seconds': 3725}
+        self.manifest.write_text(json.dumps(manifest))
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            campaign.print_status(self.args())
+        self.assertIn('time: 01:02:05', output.getvalue())
+        self.assertIn('command 1: failed (exit 2)\n', output.getvalue())
+
     def test_retention_decimal_bounds_and_no_overflow_pruning(self):
         logs = self.root / 'logs'
         logs.mkdir()

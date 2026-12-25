@@ -67,7 +67,7 @@ function banner_center_line() {
 }
 
 function release_version_text() {
-    printf '%s' 'v6.16.11 "Faster Stats History"'
+    printf '%s' 'v6.17.0 "Campaign Status"'
 }
 
 function release_label_text() {

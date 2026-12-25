@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+## v6.17.0 - Campaign Status
+
+### Added
+
+- `--campaign-status PATH` shows how far a campaign is: the state, finished
+  commands, and time of every step, whether a paused command has a checkpoint, and
+  how to continue. It works while the campaign runs, needs no configuration, and
+  never changes the campaign. (#135)
+
+### Changed
+
+- PACK jobs 12 and 13 use one copy of the PACK scripts on Linux and macOS, with the
+  same results as before. Job 12 now also explains on Linux that an English
+  dictionary is missing. With Python 3.12 and newer, both jobs no longer print a
+  `SyntaxWarning`. (#136)
+
+### Removed
+
+- The bundled `hashcat-utils` binaries, which no job used. If you ran them by hand,
+  get them from [hashcat-utils](https://github.com/hashcat/hashcat-utils). (#136)
+
 ## v6.16.11 - Faster Stats History
 
 ### Fixed
