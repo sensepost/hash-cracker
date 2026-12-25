@@ -2,6 +2,8 @@
 import json
 import os
 import platform
+import shlex
+import shutil
 import subprocess
 import sys
 import unittest
@@ -165,7 +167,6 @@ class PlaintextTests(unittest.TestCase):
 
 class PlaintextProcessorTests(unittest.TestCase):
     def setUp(self):
-        import shlex
         import tempfile
 
         self.temp = tempfile.TemporaryDirectory(prefix="hash-cracker-plaintext-")
@@ -324,6 +325,67 @@ class PlaintextProcessorTests(unittest.TestCase):
                         b"?u?l?l?l?l?l?l?l?d\n",
                         (self.capture_dir / "input-1").read_bytes(),
                     )
+
+    def test_pack_rule_job_creates_its_own_work_directory(self):
+        self.use_enchant_stand_in()
+        self.potfile.write_bytes(b"hash:Password123\nhash:Summer2024!\n")
+        other = self.root / "other-file"
+        directory_mode = self.root / "directory-mode"
+        self.env["OTHER_FILE"] = str(other)
+        self.env["DIRECTORY_MODE"] = str(directory_mode)
+        self.fake_hashcat.write_text(
+            "#!/bin/sh\n"
+            "set -eu\n"
+            "for argument do\n"
+            "    case \"$argument\" in\n"
+            "        */analysis.rule)\n"
+            "            ls -ld \"${argument%/*}\" >\"$DIRECTORY_MODE\"\n"
+            "            cp \"$argument\" \"$HASHCAT_CAPTURE_DIR/rules\"\n"
+            "            ;;\n"
+            "    esac\n"
+            "done\n"
+        )
+        # Prepare a directory next to each temporary file before the job uses it.
+        binaries = self.root / "bin"
+        binaries.mkdir()
+        wrapper = binaries / "mktemp"
+        wrapper.write_text(
+            "#!/bin/sh\n"
+            f"path=$({shlex.quote(shutil.which('mktemp'))} \"$@\") || exit 1\n"
+            "if [ -f \"$path\" ]; then\n"
+            "    mkdir \"$path.work\"\n"
+            "    ln -s \"$OTHER_FILE\" \"$path.work/analysis.rule\"\n"
+            "fi\n"
+            "printf '%s\\n' \"$path\"\n"
+        )
+        wrapper.chmod(0o700)
+        manifest = self.root / "campaign.json"
+        workspace = Path(f"{manifest}.state") / "workspace"
+        stale = workspace / "step-001-job-12-packrule-0.work"
+
+        for mode in ("job", "campaign"):
+            with self.subTest(mode):
+                other.write_text("keep\n")
+                directory_mode.unlink(missing_ok=True)
+                if mode == "job":
+                    path = self.env["PATH"]
+                    self.env["PATH"] = f"{binaries}{os.pathsep}{path}"
+                    result = self.run_job(12)
+                    self.env["PATH"] = path
+                else:
+                    planned = self.run_cli("--plan", "12", "--output", str(manifest))
+                    self.assertEqual(planned.returncode, 0, planned.stdout + planned.stderr)
+                    stale.mkdir(parents=True, mode=0o755)
+                    (stale / "analysis.rule").symlink_to(other)
+                    result = self.run_cli("--execute", str(manifest))
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(other.read_text(), "keep\n")
+                self.assertEqual((self.capture_dir / "rules").read_bytes(), b":\n:\n")
+                self.assertTrue(directory_mode.read_text().startswith("drwx------"))
+        self.assertEqual(list(workspace.rglob("*")), [])
+        left = [path.name for path in self.tmp_dir.iterdir()]
+        self.assertTrue(left)
+        self.assertEqual([name for name in left if not name.endswith(".work")], [])
 
     def test_pack_rule_campaign_leaves_no_plaintext_files(self):
         self.use_enchant_stand_in()

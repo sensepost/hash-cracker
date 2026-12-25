@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## v6.16.7 - Private PACK Work Directory
+
+### Security
+
+- PACK rule job 12 always creates its own private work directory. Outside
+  campaigns, it accepted a directory that already existed. On a host shared with
+  untrusted users, someone else could prepare that directory, and then read words
+  derived from cracked passwords or have the job overwrite another file.
+  Campaigns were not affected. (#126)
+
 ## v6.16.6 - Complete Campaign Cleanup
 
 ### Fixed
