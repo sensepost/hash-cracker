@@ -30,10 +30,7 @@ elif ! pack_workdir=$(mktemp -d "$(temporary_file_template tmp)"); then
 fi
 pack_rule_path="$pack_workdir/analysis.rule"
 
-rulegen_path="scripts/extensions/pack-linux/rulegen.py"
-if [ "$MACHINE" == "Mac" ]; then
-    rulegen_path="scripts/extensions/pack-mac/rulegen.py"
-fi
+rulegen_path="scripts/extensions/pack/rulegen.py"
 rulegen_absolute_path="$(cd "$(dirname "$rulegen_path")" && pwd)/$(basename "$rulegen_path")"
 
 # Logic

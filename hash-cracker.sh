@@ -378,6 +378,7 @@ function check_job_dependencies() {
     local common_substr_bin
     local statsgen
     local maskgen
+    local rulegen
     local markov_bin
 
     case "$selected" in
@@ -406,14 +407,10 @@ function check_job_dependencies() {
             fi
             ;;
         12)
-            if [ "$MACHINE" == "Mac" ]; then
-                statsgen="scripts/extensions/pack-mac/rulegen.py"
-            else
-                statsgen="scripts/extensions/pack-linux/rulegen.py"
-            fi
-            if [ ! -f "$statsgen" ]; then
+            rulegen='scripts/extensions/pack/rulegen.py'
+            if [ ! -f "$rulegen" ]; then
                 dependency_fail \
-                    "Option 12 requires '$statsgen'." \
+                    "Option 12 requires '$rulegen'." \
                     "restore the bundled PACK files under scripts/extensions/."
                 return 1
             fi
@@ -425,13 +422,8 @@ function check_job_dependencies() {
             fi
             ;;
         13)
-            if [ "$MACHINE" == "Mac" ]; then
-                statsgen="scripts/extensions/pack-mac/statsgen.py"
-                maskgen="scripts/extensions/pack-mac/maskgen.py"
-            else
-                statsgen="scripts/extensions/pack-linux/statsgen.py"
-                maskgen="scripts/extensions/pack-linux/maskgen.py"
-            fi
+            statsgen='scripts/extensions/pack/statsgen.py'
+            maskgen='scripts/extensions/pack/maskgen.py'
             if [ ! -f "$statsgen" ] || [ ! -f "$maskgen" ]; then
                 dependency_fail \
                     "Option 13 requires PACK files '$statsgen' and '$maskgen'." \
@@ -686,11 +678,10 @@ function campaign_artifact_paths() {
         scripts/runtime-overrides.sh \
         scripts/extensions/hashtypes
     find scripts/processors scripts/selectors scripts/rules \
-        scripts/extensions/pack-linux scripts/extensions/pack-mac \
+        scripts/extensions/pack \
         -type f \( -name '*.sh' -o -name '*.config' -o -name '*.py' -o -name '*.rule' \) -print 2>/dev/null | LC_ALL=C sort
     for path in \
         "${COMMON_SUBSTR_BIN:-}" \
-        "${EXPANDER_BIN:-}" \
         "${MKPASS_BIN:-}" \
         "${CEWL:-}"; do
         if [ -n "$path" ] && [ -f "$path" ]; then

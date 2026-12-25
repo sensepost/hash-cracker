@@ -377,6 +377,8 @@ class PlaintextProcessorTests(unittest.TestCase):
                 self.hashcat_calls.unlink(missing_ok=True)
                 result = self.run_job(job)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                # Python 3.12 and newer print a warning for invalid escape sequences.
+                self.assertEqual(result.stderr, "")
                 self.assertEqual(self.hashcat_calls.read_text().splitlines(), ["call"])
                 self.assertEqual(list(self.tmp_dir.iterdir()), [])
                 if job == 12:
@@ -674,12 +676,11 @@ class PlaintextProcessorTests(unittest.TestCase):
         self.assertEqual(result.stderr, "")
         self.assertEqual(json.loads(export.read_text("utf-8"))["history"], history)
 
-    def test_linux_rulegen_exits_when_its_input_cannot_be_opened(self):
-        self.use_enchant_stand_in()
-        result = subprocess.run(
+    def run_rulegen(self):
+        return subprocess.run(
             [
                 sys.executable,
-                str(REPO / "scripts/extensions/pack-linux/rulegen.py"),
+                str(REPO / "scripts/extensions/pack/rulegen.py"),
                 str(self.root / "missing"),
             ],
             cwd=self.root,
@@ -688,8 +689,26 @@ class PlaintextProcessorTests(unittest.TestCase):
             text=True,
             timeout=60,
         )
+
+    def test_rulegen_exits_when_its_input_cannot_be_opened(self):
+        self.use_enchant_stand_in()
+        result = self.run_rulegen()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("FileNotFoundError", result.stderr)
+
+    def test_rulegen_explains_a_missing_dictionary(self):
+        self.use_enchant_stand_in()
+        with (self.root / "modules" / "enchant.py").open("a") as module:
+            module.write(
+                "class errors:\n"
+                "    class DictNotFoundError(Exception): pass\n"
+                "def Dict(*args):\n"
+                "    raise errors.DictNotFoundError\n"
+            )
+        result = self.run_rulegen()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("No English dictionary found", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
 
     @unittest.skipUnless(
         (platform.system(), platform.machine())
