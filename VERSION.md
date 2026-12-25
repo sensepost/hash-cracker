@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## v6.16.6 - Complete Campaign Cleanup
+
+### Fixed
+
+- Campaigns delete every file that a completed step left in the workspace. Job 12
+  always left files with cracked plaintexts behind. If a deletion fails, or the
+  process stops before it is done, `--resume` retries it, also when no steps
+  remain. To remove files left by earlier versions, run `--resume` on those
+  campaigns, even if it then reports that hash-cracker has changed. (#125)
+
 ## v6.16.5 - Accurate Potfile Counts
 
 ### Fixed

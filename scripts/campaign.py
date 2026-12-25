@@ -144,6 +144,14 @@ def validate_manifest_state(manifest_path: str, manifest: dict) -> None:
             if value in seen:
                 raise CampaignError("campaign step has duplicate generated inputs")
             seen.add(value)
+        pending_cleanup = step.get("pending_cleanup", [])
+        if not isinstance(pending_cleanup, list):
+            raise CampaignError("campaign step has invalid pending cleanup")
+        for value in pending_cleanup:
+            if workspace_root is not None:
+                validate_state_path(value, "pending cleanup", workspace_root)
+            else:
+                validate_legacy_temp_path(value, "pending cleanup")
         for command in step["commands"]:
             for field in ("argv", "executed_argv"):
                 value = command.get(field)
@@ -853,6 +861,84 @@ def cleanup_completed_command_artifacts(manifest_path: str, command: dict) -> No
             ) from error
 
 
+def step_workspace_files(workspace: str, step_id: str) -> set[str]:
+    """List the files of one step, including those that were never registered."""
+    prefix = f"{step_id}-"
+    files = set()
+    for directory, subdirectories, names in os.walk(workspace):
+        if directory == workspace:
+            subdirectories[:] = [name for name in subdirectories if name.startswith(prefix)]
+            names = [name for name in names if name.startswith(prefix)]
+        paths = (os.path.join(directory, name) for name in names)
+        files.update(path for path in paths if not os.path.islink(path))
+    return files
+
+
+def cleanup_completed_steps(manifest_path: str, manifest: dict) -> int:
+    """Delete files of completed steps, keeping failed deletions in the manifest."""
+    workspace_value = manifest.get("campaign", {}).get("workspace")
+    pending_steps = []
+    for step in manifest["steps"]:
+        if step.get("state") != "completed":
+            continue
+        pending = set(step.get("pending_cleanup", []))
+        if isinstance(workspace_value, str):
+            pending |= step_workspace_files(workspace_value, step["id"])
+        if pending:
+            pending_steps.append((step, sorted(pending)))
+    if not pending_steps:
+        return 0
+    workspace_root = (
+        Path(workspace_value).resolve(strict=False)
+        if isinstance(workspace_value, str)
+        else None
+    )
+    removed = 0
+    failures = []
+    removable_directories = set()
+    for step, pending in pending_steps:
+        remaining = []
+        for value in pending:
+            path = Path(value)
+            try:
+                path.unlink(missing_ok=True)
+            except OSError as error:
+                remaining.append(value)
+                failures.append(f"{value}: {error.strerror or error}")
+                continue
+            removed += 1
+            if workspace_root is not None and path_within(path.parent, workspace_root):
+                parent = path.parent.resolve(strict=False)
+                while parent != workspace_root and path_within(parent, workspace_root):
+                    removable_directories.add(parent)
+                    parent = parent.parent
+        step["pending_cleanup"] = remaining
+    write_manifest(manifest_path, manifest)
+    for directory in sorted(
+        removable_directories, key=lambda item: len(item.parts), reverse=True
+    ):
+        try:
+            directory.rmdir()
+        except OSError:
+            pass
+    if failures:
+        raise CampaignError(
+            "campaign step is completed but its generated files could not be deleted; "
+            f"fix the cause and use --resume to retry: {'; '.join(failures)}"
+        )
+    return removed
+
+
+def retry_cleanup(args: argparse.Namespace) -> None:
+    manifest = load_manifest(args.manifest)
+    workspace = manifest["campaign"].get("workspace")
+    if workspace is not None and Path(workspace).is_dir():
+        ensure_private_directory(Path(workspace))
+    removed = cleanup_completed_steps(args.manifest, manifest)
+    if removed:
+        print(f"Deleted generated files left by completed steps: {removed}")
+
+
 def mark_running(args: argparse.Namespace) -> None:
     manifest = load_manifest(args.manifest)
     step = get_step(manifest, args.index, args.step_id)
@@ -1127,12 +1213,9 @@ def update_step(args: argparse.Namespace) -> None:
         }
         preserved_inputs.update(item["path"] for item in step.get("generated_inputs", []))
         step["generated_inputs"] = []
-        workspace_value = manifest.get("campaign", {}).get("workspace")
-        workspace_root = (
-            Path(workspace_value).resolve(strict=False)
-            if isinstance(workspace_value, str)
-            else None
-        )
+        # Saved with the completed state, so a failed or interrupted deletion
+        # leaves no plaintext file that the manifest has forgotten.
+        step["pending_cleanup"] = sorted(preserved_inputs)
         for command in step.get("commands", []):
             command["preserved_inputs"] = []
         manifest["status"] = (
@@ -1146,22 +1229,7 @@ def update_step(args: argparse.Namespace) -> None:
         manifest["status"] = "failed"
     write_manifest(args.manifest, manifest)
     if args.state == "completed":
-        removable_directories = set()
-        for value in preserved_inputs:
-            path = Path(value)
-            path.unlink(missing_ok=True)
-            if workspace_root is not None and path_within(path.parent, workspace_root):
-                parent = path.parent.resolve(strict=False)
-                while parent != workspace_root and path_within(parent, workspace_root):
-                    removable_directories.add(parent)
-                    parent = parent.parent
-        for directory in sorted(
-            removable_directories, key=lambda item: len(item.parts), reverse=True
-        ):
-            try:
-                directory.rmdir()
-            except OSError:
-                pass
+        cleanup_completed_steps(args.manifest, manifest)
 
 
 def path_is_preserved(args: argparse.Namespace) -> int:
@@ -1311,6 +1379,10 @@ def parser() -> argparse.ArgumentParser:
     running.add_argument("--index", type=int, required=True)
     running.add_argument("--step-id", required=True)
     running.set_defaults(handler=mark_running)
+
+    cleanup = commands.add_parser("cleanup")
+    cleanup.add_argument("--manifest", required=True)
+    cleanup.set_defaults(handler=retry_cleanup)
 
     update = commands.add_parser("update")
     update.add_argument("--manifest", required=True)

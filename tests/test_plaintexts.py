@@ -325,6 +325,18 @@ class PlaintextProcessorTests(unittest.TestCase):
                         (self.capture_dir / "input-1").read_bytes(),
                     )
 
+    def test_pack_rule_campaign_leaves_no_plaintext_files(self):
+        self.use_enchant_stand_in()
+        self.potfile.write_bytes(b"hash:Password123\nhash:Summer2024!\n")
+        manifest = self.root / "campaign.json"
+        for arguments in (("--plan", "12", "--output"), ("--execute",)):
+            result = self.run_cli(*arguments, str(manifest))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(json.loads(manifest.read_text())["status"], "completed")
+        self.assertTrue(self.hashcat_calls.exists())
+        workspace = Path(f"{manifest}.state") / "workspace"
+        self.assertEqual(list(workspace.rglob("*")), [])
+
     def test_potfile_jobs_explain_an_empty_potfile(self):
         self.use_enchant_stand_in()
         self.potfile.write_bytes(b"")
