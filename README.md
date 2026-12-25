@@ -409,6 +409,8 @@ for native mask syntax and limitations.
   - `Preparing session stats (counting potfile and input hashes)...`
 - After a job, if the potfile changed and unique plaintext recount is needed, the tool prints:
   - `Refreshing session stats (recounting unique potfile plaintexts, this may take a moment)...`
+- Potfile totals stay correct when the potfile is replaced, truncated, or edited between jobs. Each refresh compares a checksum of the already counted part, and recounts everything if it changed. Appended records are counted on their own.
+- The session delta compares the potfile with its state at startup, also after a replacement. New lines and unique plaintexts never go below zero.
 - Option `99` prints a dedicated ASCII dashboard with:
   - session delta (`new ... lines`, `... unique`, `... bytes`)
   - total cracked passwords in potfile (`... lines`)

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## v6.16.5 - Accurate Potfile Counts
+
+### Fixed
+
+- The number of unique plaintexts in the dashboard and the JSON export is correct
+  after the potfile is replaced, recreated, or edited during a session, even if
+  its size stays the same. It is also correct when the potfile ends in an
+  incomplete line, or when the temporary statistics cache is removed. (#124)
+
 ## v6.16.4 - Complete PACK Rules
 
 ### Fixed

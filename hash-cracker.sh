@@ -67,7 +67,7 @@ function banner_center_line() {
 }
 
 function release_version_text() {
-    printf '%s' 'v6.16.4 "Complete PACK Rules"'
+    printf '%s' 'v6.16.5 "Accurate Potfile Counts"'
 }
 
 function release_label_text() {
@@ -1262,18 +1262,41 @@ function cleanup_session_state() {
     campaign_release_lock
 }
 
-function rebuild_unique_plaintext_cache() {
-    if [ -f "$POTFILE" ]; then
-        awk -F: 'NF {print $NF}' "$POTFILE" | LC_ALL=C sort -u >"$SESSION_POT_UNIQUE_CACHE"
-    else
-        : >"$SESSION_POT_UNIQUE_CACHE"
+# Print the first bytes of the potfile. BSD head rejects a zero byte count.
+function potfile_head_bytes() {
+    local bytes="$1"
+
+    if [ "$bytes" -gt 0 ] && [ -f "$POTFILE" ]; then
+        head -c "$bytes" "$POTFILE"
     fi
+}
+
+# Identify the counted bytes by content. An inode check would miss edits in
+# place, and filesystems often reuse the inode of a deleted potfile.
+function potfile_checksum() {
+    potfile_head_bytes "$1" | cksum
+}
+
+function potfile_line_ends_at() {
+    local bytes="$1"
+
+    if [ "$bytes" -eq 0 ]; then
+        return 0
+    fi
+    [ "$(potfile_head_bytes "$bytes" | tail -c 1 | wc -l | tr -d '[:space:]')" -eq 1 ]
+}
+
+function rebuild_unique_plaintext_cache() {
+    potfile_head_bytes "$SESSION_POT_BYTES_CUR" \
+        | awk -F: 'NF {print $NF}' \
+        | LC_ALL=C sort -u >"$SESSION_POT_UNIQUE_CACHE"
     SESSION_POT_UNIQUE_CUR=$(wc -l <"$SESSION_POT_UNIQUE_CACHE" | tr -d '[:space:]')
     stats_debug_note "Stats refresh mode: full recount (unique plaintext cache rebuilt: $SESSION_POT_UNIQUE_CUR)"
 }
 
 function update_unique_plaintexts_incremental() {
     local delta_lines="$1"
+    local counted_bytes="$2"
     local tmp_delta
     local tmp_merge
     local new_unique_lines
@@ -1282,18 +1305,22 @@ function update_unique_plaintexts_incremental() {
         return 0
     fi
 
-    tmp_delta="$(mktemp "$(temporary_file_template unique-delta)")"
-    tmp_merge="$(mktemp "$(temporary_file_template unique-merge)")"
-
-    tail -n "$delta_lines" "$POTFILE" | awk -F: 'NF {print $NF}' | LC_ALL=C sort -u >"$tmp_delta"
-    if [ ! -s "$tmp_delta" ]; then
-        rm -f -- "$tmp_delta" "$tmp_merge"
+    if [ ! -f "$SESSION_POT_UNIQUE_CACHE" ]; then
+        stats_debug_note "Stats refresh mode: full recount (cache missing)"
+        rebuild_unique_plaintext_cache
         return 0
     fi
 
-    if [ ! -f "$SESSION_POT_UNIQUE_CACHE" ]; then
-        : >"$SESSION_POT_UNIQUE_CACHE"
-        stats_debug_note "Stats refresh mode: incremental (cache missing; cache recreated)"
+    tmp_delta="$(mktemp "$(temporary_file_template unique-delta)")"
+    tmp_merge="$(mktemp "$(temporary_file_template unique-merge)")"
+
+    tail -c "+$((counted_bytes + 1))" "$POTFILE" \
+        | head -c "$((SESSION_POT_BYTES_CUR - counted_bytes))" \
+        | awk -F: 'NF {print $NF}' \
+        | LC_ALL=C sort -u >"$tmp_delta"
+    if [ ! -s "$tmp_delta" ]; then
+        rm -f -- "$tmp_delta" "$tmp_merge"
+        return 0
     fi
 
     new_unique_lines=$(LC_ALL=C comm -13 "$SESSION_POT_UNIQUE_CACHE" "$tmp_delta" | wc -l | tr -d '[:space:]')
@@ -2022,6 +2049,7 @@ function init_session_stats() {
         status_error "Unable to allocate private session statistics cache."
         return 1
     fi
+    SESSION_POT_CHECKSUM_LAST=$(potfile_checksum "$SESSION_POT_BYTES_CUR")
     rebuild_unique_plaintext_cache
     SESSION_POT_UNIQUE_BASE="$SESSION_POT_UNIQUE_CUR"
     init_session_stats_logfile || true
@@ -2030,21 +2058,31 @@ function init_session_stats() {
 
 function refresh_session_stats() {
     local delta_lines
+    local refresh_mode='unchanged'
 
     SESSION_POT_LINES_CUR=$(count_file_lines "$POTFILE")
     SESSION_POT_BYTES_CUR=$(count_file_bytes "$POTFILE")
 
-    if [ "$SESSION_POT_LINES_CUR" -ne "$SESSION_POT_LINES_LAST" ] || [ "$SESSION_POT_BYTES_CUR" -ne "$SESSION_POT_BYTES_LAST" ]; then
-        if [ "$SESSION_POT_LINES_CUR" -ge "$SESSION_POT_LINES_LAST" ] && [ "$SESSION_POT_BYTES_CUR" -ge "$SESSION_POT_BYTES_LAST" ]; then
-            delta_lines=$((SESSION_POT_LINES_CUR - SESSION_POT_LINES_LAST))
-            if [ "$delta_lines" -gt 0 ]; then
-                update_unique_plaintexts_incremental "$delta_lines"
-            elif [ "$SESSION_POT_BYTES_CUR" -gt "$SESSION_POT_BYTES_LAST" ]; then
-                stats_debug_note "Stats refresh mode: full recount (byte-only potfile growth)"
-                rebuild_unique_plaintext_cache
-            fi
-        else
+    if [ "$SESSION_POT_BYTES_CUR" -lt "$SESSION_POT_BYTES_LAST" ]; then
+        refresh_mode='recount'
+    elif [ "$SESSION_POT_BYTES_LAST" -gt 0 ] \
+        && [ "$(potfile_checksum "$SESSION_POT_BYTES_LAST")" != "$SESSION_POT_CHECKSUM_LAST" ]; then
+        refresh_mode='recount'
+    elif [ "$SESSION_POT_BYTES_CUR" -gt "$SESSION_POT_BYTES_LAST" ]; then
+        refresh_mode='append'
+    fi
+
+    if [ "$refresh_mode" != 'unchanged' ]; then
+        # Taken before counting, so a change made meanwhile shows up next time.
+        SESSION_POT_CHECKSUM_LAST=$(potfile_checksum "$SESSION_POT_BYTES_CUR")
+        delta_lines=$((SESSION_POT_LINES_CUR - SESSION_POT_LINES_LAST))
+        if [ "$refresh_mode" = 'recount' ]; then
             status_heading "Refreshing session stats (recounting unique potfile plaintexts, this may take a moment)..."
+            rebuild_unique_plaintext_cache
+        elif [ "$delta_lines" -gt 0 ] && potfile_line_ends_at "$SESSION_POT_BYTES_LAST"; then
+            update_unique_plaintexts_incremental "$delta_lines" "$SESSION_POT_BYTES_LAST"
+        else
+            stats_debug_note "Stats refresh mode: full recount (incomplete last potfile line)"
             rebuild_unique_plaintext_cache
         fi
         SESSION_POT_LINES_LAST="$SESSION_POT_LINES_CUR"

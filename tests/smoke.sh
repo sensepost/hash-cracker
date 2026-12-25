@@ -449,7 +449,7 @@ assert_rc_eq 0
 
 HELPER_INCREMENTAL_POT="$TMP_DIR/helper-incremental-pot"
 printf 'hash:new\n' >"$HELPER_INCREMENTAL_POT"
-run_case helper_incremental_cache_creation bash -lc "source ./hash-cracker.sh; POTFILE='$HELPER_INCREMENTAL_POT'; SESSION_POT_UNIQUE_CACHE='$TMP_DIR/missing-incremental-cache'; SESSION_POT_UNIQUE_CUR=0; update_unique_plaintexts_incremental 1"
+run_case helper_incremental_cache_creation bash -lc "source ./hash-cracker.sh; POTFILE='$HELPER_INCREMENTAL_POT'; SESSION_POT_UNIQUE_CACHE='$TMP_DIR/missing-incremental-cache'; SESSION_POT_BYTES_CUR=9; SESSION_POT_UNIQUE_CUR=0; update_unique_plaintexts_incremental 1 0; test \"\$SESSION_POT_UNIQUE_CUR\" -eq 1"
 assert_rc_eq 0
 
 run_case helper_missing_pack_files bash -lc "source '$REPO_ROOT/hash-cracker.sh'; cd '$TMP_DIR'; MACHINE=Linux; DRYRUN=' '; if check_job_dependencies 12; then exit 1; else exit 0; fi"
@@ -1882,8 +1882,8 @@ run_case common_substring_helper_failure bash -lc "COMMON_SUBSTR_FAIL=1 ./hash-c
 assert_rc_eq 1
 assert_contains "Common-substring helper preprocessing failed."
 assert_not_contains "Substring processing done"
-if ! grep -Fq '"release": "v6.16.4 \"Complete PACK Rules\""' "$PRESET_STATS_EXPORT_PATH"; then
-    fail_with_log "preset stats export missing v6.16.4 release marker" "$PRESET_STATS_EXPORT_PATH"
+if ! grep -Fq '"release": "v6.16.5 \"Accurate Potfile Counts\""' "$PRESET_STATS_EXPORT_PATH"; then
+    fail_with_log "preset stats export missing v6.16.5 release marker" "$PRESET_STATS_EXPORT_PATH"
 fi
 
 echo "[smoke] invalid --job selection fails clearly"
@@ -3116,8 +3116,7 @@ WORDLIST2=$TMP_DIR/wordlist2.txt
 EOF
 run_case stats_missing_cache bash -lc "./hash-cracker.sh --stats-debug --job 1"
 assert_rc_eq 0
-assert_contains "Stats refresh mode: incremental"
-assert_contains "cache missing; cache recreated"
+assert_contains "Stats refresh mode: full recount (cache missing)"
 
 ROTATING_HASHCAT="$TMP_DIR/rotating-hashcat"
 cat >"$ROTATING_HASHCAT" <<EOF
@@ -3140,6 +3139,40 @@ assert_rc_eq 0
 assert_contains "Refreshing session stats (recounting unique potfile plaintexts"
 assert_contains "Stats refresh mode: full recount"
 
+REPLACING_HASHCAT="$TMP_DIR/replacing-hashcat"
+REPLACED_STATS_PATH="$TMP_DIR/replaced-stats.json"
+cat >"$REPLACING_HASHCAT" <<EOF
+#!/usr/bin/env bash
+printf 'h1:ccc\nh2:ccc\n' >"$TMP_DIR/replacement.pot"
+mv "$TMP_DIR/replacement.pot" "$TMP_DIR/hash-cracker.pot"
+EOF
+chmod +x "$REPLACING_HASHCAT"
+printf 'h1:aaa\nh2:bbb\n' >"$TMP_DIR/hash-cracker.pot"
+cat >"$CONFIG_PATH" <<EOF
+HASHCAT=($REPLACING_HASHCAT)
+DEVICE=1
+HASHTYPE=1000
+HASHLIST=$TMP_DIR/input
+POTFILE=$TMP_DIR/hash-cracker.pot
+WORDLIST=$TMP_DIR/wordlist.txt
+WORDLIST2=$TMP_DIR/wordlist2.txt
+EOF
+run_case stats_same_size_replacement bash -lc "./hash-cracker.sh --stats-debug --stats-export '$REPLACED_STATS_PATH' --job 1"
+assert_rc_eq 0
+assert_contains "Stats refresh mode: full recount"
+if ! grep -Fq '"unique_plaintexts": 1,' "$REPLACED_STATS_PATH"; then
+    fail_with_log "stats export kept the unique count of the replaced potfile" "$REPLACED_STATS_PATH"
+fi
+
+cat >"$CONFIG_PATH" <<EOF
+HASHCAT=($ROTATING_HASHCAT)
+DEVICE=1
+HASHTYPE=1000
+HASHLIST=$TMP_DIR/input
+POTFILE=$TMP_DIR/hash-cracker.pot
+WORDLIST=$TMP_DIR/wordlist.txt
+WORDLIST2=$TMP_DIR/wordlist2.txt
+EOF
 printf 'hash:before-dashboard-rotation\n' >"$TMP_DIR/hash-cracker.pot"
 run_case stats_rotation_dashboard bash -lc "printf '1\n99\n0\n' | ./hash-cracker.sh --stats-debug"
 assert_rc_eq 0
