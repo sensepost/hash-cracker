@@ -1882,8 +1882,8 @@ run_case common_substring_helper_failure bash -lc "COMMON_SUBSTR_FAIL=1 ./hash-c
 assert_rc_eq 1
 assert_contains "Common-substring helper preprocessing failed."
 assert_not_contains "Substring processing done"
-if ! grep -Fq '"release": "v6.16.6 \"Complete Campaign Cleanup\""' "$PRESET_STATS_EXPORT_PATH"; then
-    fail_with_log "preset stats export missing v6.16.6 release marker" "$PRESET_STATS_EXPORT_PATH"
+if ! grep -Fq '"release": "v6.16.7 \"Private PACK Work Directory\""' "$PRESET_STATS_EXPORT_PATH"; then
+    fail_with_log "preset stats export missing v6.16.7 release marker" "$PRESET_STATS_EXPORT_PATH"
 fi
 
 echo "[smoke] invalid --job selection fails clearly"
@@ -2975,11 +2975,12 @@ assert_contains "Unable to decode potfile candidates for digit removal."
 restore_config
 printf 'hash:password\n' >"$TMP_DIR/hash-cracker.pot"
 PACK_WORKDIR_TMP="$TMP_DIR/pack-workdir"
-PACK_WORKDIR_BLOCKER="$PACK_WORKDIR_TMP.work"
-printf 'not a directory\n' >"$PACK_WORKDIR_BLOCKER"
-run_case processor_12_workdir_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$CONFIG_PATH'; STATICCONFIG=true; DRYRUN=''; dryrun_tempfile() { printf '$PACK_WORKDIR_TMP'; }; source scripts/processors/12-pack-rule.sh"
+run_case processor_12_workdir_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$CONFIG_PATH'; STATICCONFIG=true; DRYRUN=''; dryrun_tempfile() { printf '$PACK_WORKDIR_TMP'; }; mktemp() { return 1; }; source scripts/processors/12-pack-rule.sh"
 assert_rc_eq 1
-assert_contains "Unable to create the PACK rule work directory: $PACK_WORKDIR_BLOCKER"
+assert_contains "Unable to create the PACK rule work directory."
+run_case processor_12_campaign_workdir_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$CONFIG_PATH'; STATICCONFIG=true; DRYRUN=''; CAMPAIGN_WORKSPACE='$TMP_DIR'; dryrun_tempfile() { printf '$PACK_WORKDIR_TMP'; }; mkdir() { return 1; }; source scripts/processors/12-pack-rule.sh"
+assert_rc_eq 1
+assert_contains "Unable to create the PACK rule work directory: $PACK_WORKDIR_TMP.work"
 
 FINGERPRINT_GENERATION_BLOCKER="$TMP_DIR/fingerprint-generation-blocker"
 printf 'not a directory\n' >"$FINGERPRINT_GENERATION_BLOCKER"

@@ -67,7 +67,7 @@ function banner_center_line() {
 }
 
 function release_version_text() {
-    printf '%s' 'v6.16.6 "Complete Campaign Cleanup"'
+    printf '%s' 'v6.16.7 "Private PACK Work Directory"'
 }
 
 function release_label_text() {

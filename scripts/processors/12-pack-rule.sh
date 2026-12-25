@@ -6,8 +6,8 @@ processor_bootstrap
 
 # Temporary Files
 tmp=$(dryrun_tempfile packrule)
-pack_workdir="${tmp}.work"
-pack_rule_path="$pack_workdir/analysis.rule"
+pack_workdir=''
+pack_rule_path=''
 
 pack_rule_cleanup() {
     processor_cleanup "$tmp" "$pack_rule_path"
@@ -18,6 +18,18 @@ pack_rule_cleanup() {
 
 trap 'processor_interrupt "$tmp" "$pack_rule_path"' INT TERM
 trap pack_rule_cleanup EXIT
+
+# Only use a directory that this job created itself: other users may be able to
+# write to the temporary directory. Campaigns need a stable path to resume, and
+# have a private workspace.
+if dry_run_enabled || [ -n "${CAMPAIGN_WORKSPACE:-}" ]; then
+    pack_workdir="${tmp}.work"
+elif ! pack_workdir=$(mktemp -d "$(temporary_file_template tmp)"); then
+    status_error "Unable to create the PACK rule work directory."
+    exit 1
+fi
+pack_rule_path="$pack_workdir/analysis.rule"
+
 rulegen_path="scripts/extensions/pack-linux/rulegen.py"
 if [ "$MACHINE" == "Mac" ]; then
     rulegen_path="scripts/extensions/pack-mac/rulegen.py"
@@ -38,9 +50,12 @@ else
         exit 1
     fi
     processor_require_candidates "$tmp" "PACK rule input" || exit 1
-    if ! mkdir -p "$pack_workdir"; then
-        status_error "Unable to create the PACK rule work directory: $pack_workdir"
-        exit 1
+    if [ -n "${CAMPAIGN_WORKSPACE:-}" ]; then
+        # An attempt that was killed may have left an incomplete directory.
+        if ! rm -rf -- "$pack_workdir" || ! mkdir -m 700 "$pack_workdir"; then
+            status_error "Unable to create the PACK rule work directory: $pack_workdir"
+            exit 1
+        fi
     fi
     if ! (cd "$pack_workdir" && python3 "$rulegen_absolute_path" "$tmp"); then
         status_error "PACK rule generation failed."
