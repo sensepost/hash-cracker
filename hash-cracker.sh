@@ -67,7 +67,7 @@ function banner_center_line() {
 }
 
 function release_version_text() {
-    printf '%s' 'v6.16.10 "macOS Reliability"'
+    printf '%s' 'v6.16.11 "Faster Stats History"'
 }
 
 function release_label_text() {
@@ -1380,8 +1380,9 @@ function json_escape() {
             $'\r') escaped+='\r' ;;
             $'\t') escaped+='\t' ;;
             *)
+                # Bash 3.2 gives bytes above 127 a negative code.
                 printf -v code '%d' "'$char"
-                if [ "$code" -lt 32 ]; then
+                if [ "$code" -ge 0 ] && [ "$code" -lt 32 ]; then
                     printf -v hex '%02x' "$code"
                     escaped+="\\u00$hex"
                 else
@@ -1662,67 +1663,69 @@ function validate_stats_export_path() {
     return 0
 }
 
+# One awk process handles the whole history. Bash needs minutes for a long one.
 function export_session_stats_history_json() {
-    local logs_dir="${SESSION_LOG_DIR:-logs}"
-    local first='1'
-    local file
-    local line
-    local timestamp
-    local message
-    local new_lines
-    local new_unique
-    local growth_bytes
-    local total_lines
-    local input_unique
+    session_log_paths "${SESSION_LOG_DIR:-logs}" | LC_ALL=C awk '
+        function json(text,    result, char, i) {
+            if (text !~ /["\\[:cntrl:]]/) {
+                return text
+            }
+            for (i = 1; i <= length(text); i++) {
+                char = substr(text, i, 1)
+                result = result (char in escaped ? escaped[char] : char)
+            }
+            return result
+        }
 
-    printf '['
+        function number(text) {
+            sub(/^[+]/, "", text)
+            return text
+        }
 
-    if [ -d "$logs_dir" ]; then
-        while IFS= read -r file; do
-            while IFS= read -r line; do
-                if [[ "$line" =~ ^\[([^]]+)\][[:space:]](.*)$ ]]; then
-                    timestamp="${BASH_REMATCH[1]}"
-                    message="${BASH_REMATCH[2]}"
-                else
-                    timestamp=''
-                    message="$line"
-                fi
+        function add_line(line,    timestamp, message, word) {
+            message = line
+            if (line ~ /^\[[^]]+\][[:space:]]/) {
+                timestamp = substr(line, 2, index(line, "]") - 2)
+                message = substr(line, index(line, "]") + 2)
+            }
+            printf "%s\n    { \"timestamp\": \"%s\", \"source\": \"%s\", \"message\": \"%s\"", \
+                (lines++ ? "," : ""), json(timestamp), source, json(message)
+            if (message ~ /^Session stats: new [+-]?[0-9]+ lines, [+-]?[0-9]+ unique, [+-]?[0-9]+ bytes [|] total cracked passwords in potfile: [0-9]+ lines [|] input hashes: [0-9]+ unique$/) {
+                split(message, word, " ")
+                printf ", \"session\": { \"new_cracks_lines\": %s, \"new_unique\": %s, \"growth_bytes\": %s }", \
+                    number(word[4]), number(word[6]), number(word[8])
+                printf ", \"potfile\": { \"total_cracked_lines\": %s }, \"input_hashes\": { \"unique\": %s }", \
+                    word[16], word[21]
+            }
+            printf " }"
+        }
 
-                if [ "$first" = '1' ]; then
-                    first='0'
-                else
-                    printf ','
-                fi
+        BEGIN {
+            for (i = 1; i < 32; i++) {
+                escaped[sprintf("%c", i)] = sprintf("\\u%04x", i)
+            }
+            escaped["\r"] = "\\r"
+            escaped["\t"] = "\\t"
+            escaped["\""] = "\\\""
+            escaped["\\"] = "\\\\"
+            printf "["
+        }
 
-                if [[ "$message" =~ ^Session\ stats:\ new\ ([+-]?[0-9]+)\ lines,\ ([+-]?[0-9]+)\ unique,\ ([+-]?[0-9]+)\ bytes\ \|\ total\ cracked\ passwords\ in\ potfile:\ ([0-9]+)\ lines\ \|\ input\ hashes:\ ([0-9]+)\ unique$ ]]; then
-                    new_lines="${BASH_REMATCH[1]#+}"
-                    new_unique="${BASH_REMATCH[2]#+}"
-                    growth_bytes="${BASH_REMATCH[3]#+}"
-                    total_lines="${BASH_REMATCH[4]}"
-                    input_unique="${BASH_REMATCH[5]}"
-                    printf '\n    { "timestamp": "%s", "source": "%s", "message": "%s", "session": { "new_cracks_lines": %s, "new_unique": %s, "growth_bytes": %s }, "potfile": { "total_cracked_lines": %s }, "input_hashes": { "unique": %s } }' \
-                        "$(json_escape "$timestamp")" \
-                        "$(json_escape "$file")" \
-                        "$(json_escape "$message")" \
-                        "$new_lines" \
-                        "$new_unique" \
-                        "$growth_bytes" \
-                        "$total_lines" \
-                        "$input_unique"
-                else
-                    printf '\n    { "timestamp": "%s", "source": "%s", "message": "%s" }' \
-                        "$(json_escape "$timestamp")" \
-                        "$(json_escape "$file")" \
-                        "$(json_escape "$message")"
-                fi
-            done <"$file"
-        done < <(session_log_paths "$logs_dir")
-    fi
+        {
+            source = json($0)
+            while ((status = (getline line <$0)) > 0) {
+                add_line(line)
+            }
+            close($0)
+            if (status < 0) {
+                print "Unable to read session log: " $0 >"/dev/stderr"
+            }
+        }
 
-    if [ "$first" = '0' ]; then
-        printf '\n  '
-    fi
-    printf ']'
+        END {
+            printf "%s]", (lines ? "\n  " : "")
+        }
+    '
 }
 
 function session_log_paths() {
