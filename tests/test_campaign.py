@@ -10,6 +10,8 @@ import importlib.util
 import io
 import json
 import os
+import re
+import shutil
 import subprocess
 import tempfile
 import time
@@ -549,6 +551,36 @@ class CampaignContractTests(unittest.TestCase):
                 ):
                     campaign.create_manifest(self.create_args())
                 self.assertEqual(self.manifest.read_text(encoding="utf-8"), content)
+
+    @unittest.skipUnless(shutil.which("git"), "git is not installed")
+    def test_git_ignores_campaign_files_and_potfiles(self) -> None:
+        readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+        examples = re.findall(r"^\./hash-cracker\.sh --plan .* --output (\S+)$", readme, re.M)
+        self.assertTrue(examples)
+        repository = self.root / "repository"
+        repository.mkdir()
+        shutil.copy(REPO_ROOT / ".gitignore", repository)
+        for name in (
+            *examples,
+            *(f"{example}.state/workspace/step-001-job-9-iterate-0" for example in examples),
+            "campaign.json",
+            "campaign-client.json",
+            ".campaign.json.a1b2c3d4.tmp",
+            "client.json.state/workspace/step-001-job-9-iterate-0",
+            "client.pot",
+        ):
+            path = repository / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("fixture\n", encoding="utf-8")
+
+        # Leave out the ignore rules of the user who runs the tests.
+        git = ["git", "-c", f"core.excludesFile={os.devnull}", "-C", str(repository)]
+        subprocess.run([*git, "init", "--quiet"], check=True)
+        status = subprocess.run(
+            [*git, "status", "--porcelain", "--untracked-files=all"],
+            check=True, capture_output=True, text=True,
+        )
+        self.assertEqual(status.stdout.splitlines(), ["?? .gitignore"])
 
     def test_validation_allows_legacy_manifest_without_artifacts(self) -> None:
         args = self.create_args()
