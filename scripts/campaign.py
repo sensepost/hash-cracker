@@ -1303,11 +1303,102 @@ def hold_campaign_lock(args: argparse.Namespace) -> int:
     return 0
 
 
+def running_owner(manifest_path: str) -> int | None:
+    """Find the live process that reported the campaign lock, without taking it."""
+    for path in campaign_state_dir(manifest_path).glob("lock-ready-*"):
+        match = re.fullmatch(r"lock-ready-(\d+)-\d+", path.name)
+        try:
+            if match and path.read_text(encoding="utf-8") == "acquired\n":
+                os.kill(int(match[1]), 0)
+                return int(match[1])
+        except PermissionError:
+            return int(match[1])
+        except (OSError, OverflowError):
+            continue
+    return None
+
+
+def seconds_spent(command: dict) -> int:
+    """Add up all attempts. Older manifests recorded only the last one."""
+    attempts = command["attempt_outcomes"] or [command]
+    return sum(attempt.get("duration_seconds") or 0 for attempt in attempts)
+
+
+def print_status(args: argparse.Namespace) -> None:
+    """Describe the campaign. This never changes the manifest or its state files."""
+    manifest = load_manifest(args.manifest)
+    steps = manifest["steps"]
+    status = manifest.get("status")
+    completed = sum(step.get("state") == "completed" for step in steps)
+    print(
+        f"Campaign: {manifest['campaign'].get('name')} | status: {status} | "
+        f"steps: {completed}/{len(steps)} completed"
+    )
+    print(f"Created: {manifest.get('created_at')} by {manifest.get('release')}")
+    print(f"Updated: {manifest.get('updated_at')}")
+    print()
+
+    owner = running_owner(args.manifest)
+    checkpoint_missing = False
+    id_width = max(len(step["id"]) for step in steps)
+    for step in steps:
+        commands = step["commands"]
+        done = sum(command["state"] == "completed" for command in commands)
+        spent = sum(map(seconds_spent, commands))
+        print(
+            f"{step['id']:<{id_width}}  {step.get('state', 'pending'):<11}  "
+            f"commands: {f'{done}/{len(commands)}':<5}  "
+            f"time: {spent // 3600:02d}:{spent % 3600 // 60:02d}:{spent % 60:02d}  {step['name']}"
+        )
+        for number, command in enumerate(commands, start=1):
+            state = command["state"]
+            if state in ("pending", "completed"):
+                continue
+            exit_code = command["exit_code"]
+            details = state if exit_code is None else f"{state} (exit {exit_code})"
+            if state == "running" and owner is not None:
+                details = f"running since {command['started_at']}"
+            elif state == "running":
+                details = f"stopped without a result, started {command['started_at']}"
+            if state in ("running", "interrupted"):
+                if Path(command["restore_file"] or "").is_file():
+                    details += ", checkpoint available"
+                elif state == "running":
+                    details += ", no checkpoint"
+                else:
+                    details += ", checkpoint missing"
+                    checkpoint_missing = True
+            print(f"{'':<{id_width}}  command {number}: {details}")
+
+    print()
+    path = shlex.quote(args.manifest)
+    if owner is not None:
+        print(f"Process {owner} is working on this campaign now.")
+    elif status == "completed":
+        if any(step.get("pending_cleanup") for step in steps):
+            print("Generated files with plaintexts are left.")
+            print(f"Delete them with: ./hash-cracker.sh --resume {path}")
+        else:
+            print("All steps are completed.")
+    elif checkpoint_missing:
+        print("This campaign cannot be resumed: the checkpoint of a paused command is")
+        print("missing. Restore that file, or create a new plan.")
+    elif status == "planned":
+        print(f"Start it with: ./hash-cracker.sh --execute {path}")
+    else:
+        print("No process is working on this campaign.")
+        print(f"Continue it with: ./hash-cracker.sh --resume {path}")
+
+
 def parser() -> argparse.ArgumentParser:
     command_parser = argparse.ArgumentParser(
         description="Manage hash-cracker campaign manifests."
     )
     commands = command_parser.add_subparsers(dest="command", required=True)
+
+    status = commands.add_parser("status")
+    status.add_argument("--manifest", required=True)
+    status.set_defaults(handler=print_status)
 
     state_path = commands.add_parser("state-path")
     state_path.add_argument("--manifest", required=True)

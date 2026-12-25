@@ -215,6 +215,14 @@ Create and run a reproducible campaign plan (requires `python3`):
 ./hash-cracker.sh --resume working/campaign.json
 ```
 
+Show how far a campaign is, for example while it runs in another terminal:
+
+```bash
+./hash-cracker.sh --campaign-status working/campaign.json
+```
+
+This lists the state, finished commands, and time of every step, whether a paused command has a checkpoint, and how to continue. It needs no configuration and never changes the campaign. It finds the process that runs the campaign only on the same machine.
+
 Campaign files can contain cracked passwords, client paths, and command lines. Keep them in `working/`, which is created when needed and ignored by Git. Elsewhere in the repository, Git ignores only `campaign*.json` and the `<manifest>.state` directories, so a manifest with another name can be committed by accident.
 
 Campaign manifests record the ordered jobs, resolved Hashcat commands, immutable input fingerprints, optional execution-artifact fingerprints, per-step exit codes, and command-level execution state. Plans never execute Hashcat. Planning refuses an output path that already exists, so it cannot replace a paused campaign; choose a new path, or continue the existing campaign with `--resume`. During execution, every Hashcat command receives a deterministic session name and restore-file path. A native checkpoint/runtime stop recorded as interrupted resumes with the same session and logical attempt; the accepted restore file must still exist. If that file disappears, resume fails before changing campaign state or invoking Hashcat. A command left running without a checkpoint is recorded as an unknown, abandoned attempt, then retried with a new session and attempt using the same registered inputs. Other failed commands are retried with a new session and attempt. Generated processor inputs used by an interrupted command are retained unchanged until that campaign step completes.
@@ -310,6 +318,7 @@ By default, `hash-cracker` enables optimized kernels, enables loopback, disables
 - `--plan [PRESET|JOB] --output PATH` - create a versioned campaign manifest without executing Hashcat
 - `--execute PATH` - execute a campaign manifest from its first incomplete step
 - `--resume PATH` - resume an interrupted or failed campaign manifest
+- `--campaign-status PATH` - show the progress of a campaign manifest without changing it
 - `--self-test`, `--doctor` - run non-interactive configuration and dependency checks, then exit with status code
 
 ## Built-In Presets

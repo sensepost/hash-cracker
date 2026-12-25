@@ -508,6 +508,7 @@ assert_contains "--stats-debug"
 assert_contains "--stats-export-scope [latest|all]"
 assert_contains "--preset [NAME]"
 assert_contains "--list-presets"
+assert_contains "--campaign-status PATH"
 
 echo "[smoke] stats debug flag is accepted"
 run_case stats_debug bash -lc "printf '0\n' | ./hash-cracker.sh --dry-run --stats-debug"
@@ -595,6 +596,26 @@ assert_contains "Use either --execute/--resume or --preset/--job"
 run_case campaign_resume_preset_conflict bash -lc "./hash-cracker.sh --resume plan.json --preset quick"
 assert_rc_eq 1
 assert_contains "Use either --execute/--resume or --preset/--job"
+
+run_case campaign_missing_status_value bash -lc "./hash-cracker.sh --campaign-status"
+assert_rc_eq 1
+assert_contains "Missing value for --campaign-status"
+
+run_case campaign_missing_status_equals_value bash -lc "./hash-cracker.sh --campaign-status="
+assert_rc_eq 1
+assert_contains "Missing value for --campaign-status"
+
+run_case campaign_status_resume_conflict bash -lc "./hash-cracker.sh --campaign-status=plan.json --resume plan.json"
+assert_rc_eq 1
+assert_contains "--campaign-status cannot be combined with"
+
+run_case campaign_status_missing_manifest bash -lc "./hash-cracker.sh --campaign-status '$TMP_DIR/missing-campaign.json'"
+assert_rc_eq 1
+assert_contains "cannot read manifest $TMP_DIR/missing-campaign.json"
+
+run_case campaign_status_without_python bash -lc "command() { [ \"\$2\" != python3 ] && builtin command \"\$@\"; }; source '$REPO_ROOT/hash-cracker.sh'; source '$REPO_ROOT/scripts/parameters.sh' --campaign-status plan.json"
+assert_rc_eq 1
+assert_contains "--campaign-status requires python3."
 
 run_case campaign_interactive_job bash -lc "./hash-cracker.sh --plan 2 --output '$TMP_DIR/interactive-campaign.json'"
 assert_rc_eq 1
@@ -1898,8 +1919,8 @@ run_case common_substring_helper_failure bash -lc "COMMON_SUBSTR_FAIL=1 ./hash-c
 assert_rc_eq 1
 assert_contains "Common-substring helper preprocessing failed."
 assert_not_contains "Substring processing done"
-if ! grep -Fq '"release": "v6.16.11 \"Faster Stats History\""' "$PRESET_STATS_EXPORT_PATH"; then
-    fail_with_log "preset stats export missing v6.16.11 release marker" "$PRESET_STATS_EXPORT_PATH"
+if ! grep -Fq '"release": "v6.17.0 \"Campaign Status\""' "$PRESET_STATS_EXPORT_PATH"; then
+    fail_with_log "preset stats export missing v6.17.0 release marker" "$PRESET_STATS_EXPORT_PATH"
 fi
 
 echo "[smoke] invalid --job selection fails clearly"

@@ -24,6 +24,7 @@ if [ "$1" == '-h' ] || [ "$1" == '--help' ]; then
     echo -e "\t--plan [PRESET|JOB] --output PATH\n\t\t Create a reproducible campaign plan without executing Hashcat"
     echo -e "\t--execute PATH\n\t\t Execute a campaign manifest from its first incomplete step"
     echo -e "\t--resume PATH\n\t\t Resume an interrupted or failed campaign manifest"
+    echo -e "\t--campaign-status PATH\n\t\t Show the progress of a campaign manifest without changing it"
     echo -e "\t--self-test / --doctor\n\t\t Run non-interactive dependency and configuration checks, then exit"
     exit 0
 elif [ "$1" == '-m' ] || [ "$1" == '--module-info' ]; then
@@ -67,6 +68,7 @@ CAMPAIGN_PLAN=''
 CAMPAIGN_OUTPUT=''
 CAMPAIGN_EXECUTE=''
 CAMPAIGN_RESUME=''
+CAMPAIGN_STATUS=''
 # shellcheck disable=SC2034
 while [[ "$#" -gt 0 ]]; do
     case $1 in
@@ -212,6 +214,21 @@ while [[ "$#" -gt 0 ]]; do
                 exit 1
             fi
             ;;
+        --campaign-status)
+            if [ -z "${2:-}" ]; then
+                status_error "Missing value for --campaign-status. Provide a campaign manifest path."
+                exit 1
+            fi
+            CAMPAIGN_STATUS="$2"
+            shift
+            ;;
+        --campaign-status=*)
+            CAMPAIGN_STATUS="${1#*=}"
+            if [ -z "$CAMPAIGN_STATUS" ]; then
+                status_error "Missing value for --campaign-status. Provide a campaign manifest path."
+                exit 1
+            fi
+            ;;
         --session-log-keep)
             case "${2:-}" in
                 '' | *[!0-9]*)
@@ -242,6 +259,18 @@ while [[ "$#" -gt 0 ]]; do
     shift
 done
 
+if [ -n "$CAMPAIGN_STATUS" ]; then
+    if [ -n "$CAMPAIGN_PLAN$CAMPAIGN_EXECUTE$CAMPAIGN_RESUME${PRESETMODE:-}${JOBMODE:-}" ]; then
+        status_error "--campaign-status cannot be combined with --plan, --execute, --resume, --preset, or --job."
+        exit 1
+    fi
+    if ! command -v python3 >/dev/null 2>&1; then
+        status_error "--campaign-status requires python3."
+        exit 1
+    fi
+    python3 scripts/campaign.py status --manifest "$CAMPAIGN_STATUS"
+    exit $?
+fi
 if [ -n "$CAMPAIGN_PLAN" ] && [ -z "$CAMPAIGN_OUTPUT" ]; then
     status_error "Campaign plans require --output PATH."
     exit 1
