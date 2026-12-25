@@ -67,7 +67,7 @@ function banner_center_line() {
 }
 
 function release_version_text() {
-    printf '%s' 'v6.16.9 "Ignored Campaign Files"'
+    printf '%s' 'v6.16.10 "macOS Reliability"'
 }
 
 function release_label_text() {
@@ -1213,7 +1213,7 @@ function dryrun_tempfile() {
         fi
     fi
     if dry_run_enabled; then
-        temporary_path "hash-cracker-dryrun-${tag}-${BASHPID}-${RANDOM}"
+        temporary_path "hash-cracker-dryrun-${tag}-${BASHPID:-$$}-${RANDOM}"
     else
         mktemp "$(temporary_file_template tmp)"
     fi
@@ -1239,7 +1239,7 @@ function count_file_bytes() {
 
 function count_potfile_unique_plaintexts() {
     if [ -f "$POTFILE" ]; then
-        awk -F: 'NF {print $NF}' "$POTFILE" | LC_ALL=C sort -u | wc -l | tr -d '[:space:]'
+        LC_ALL=C awk -F: 'NF {print $NF}' "$POTFILE" | LC_ALL=C sort -u | wc -l | tr -d '[:space:]'
     else
         echo 0
     fi
@@ -1247,7 +1247,7 @@ function count_potfile_unique_plaintexts() {
 
 function count_hashlist_unique_entries() {
     if [ -f "$HASHLIST" ]; then
-        awk 'NF {print}' "$HASHLIST" | LC_ALL=C sort -u | wc -l | tr -d '[:space:]'
+        LC_ALL=C awk 'NF {print}' "$HASHLIST" | LC_ALL=C sort -u | wc -l | tr -d '[:space:]'
     else
         echo 0
     fi
@@ -1293,7 +1293,7 @@ function potfile_line_ends_at() {
 
 function rebuild_unique_plaintext_cache() {
     potfile_head_bytes "$SESSION_POT_BYTES_CUR" \
-        | awk -F: 'NF {print $NF}' \
+        | LC_ALL=C awk -F: 'NF {print $NF}' \
         | LC_ALL=C sort -u >"$SESSION_POT_UNIQUE_CACHE"
     SESSION_POT_UNIQUE_CUR=$(wc -l <"$SESSION_POT_UNIQUE_CACHE" | tr -d '[:space:]')
     stats_debug_note "Stats refresh mode: full recount (unique plaintext cache rebuilt: $SESSION_POT_UNIQUE_CUR)"
@@ -1321,7 +1321,7 @@ function update_unique_plaintexts_incremental() {
 
     tail -c "+$((counted_bytes + 1))" "$POTFILE" \
         | head -c "$((SESSION_POT_BYTES_CUR - counted_bytes))" \
-        | awk -F: 'NF {print $NF}' \
+        | LC_ALL=C awk -F: 'NF {print $NF}' \
         | LC_ALL=C sort -u >"$tmp_delta"
     if [ ! -s "$tmp_delta" ]; then
         rm -f -- "$tmp_delta" "$tmp_merge"
@@ -1520,8 +1520,8 @@ function campaign_acquire_lock() {
     if ! ensure_private_directory "$state_dir"; then
         return 1
     fi
-    CAMPAIGN_LOCK_READY="$state_dir/lock-ready-$BASHPID-$RANDOM"
-    CAMPAIGN_LOCK_RELEASE="$state_dir/lock-release-$BASHPID-$RANDOM"
+    CAMPAIGN_LOCK_READY="$state_dir/lock-ready-${BASHPID:-$$}-$RANDOM"
+    CAMPAIGN_LOCK_RELEASE="$state_dir/lock-release-${BASHPID:-$$}-$RANDOM"
     python3 scripts/campaign.py lock-hold \
         --manifest "$manifest" \
         --ready "$CAMPAIGN_LOCK_READY" \
@@ -1547,15 +1547,15 @@ function campaign_acquire_lock() {
     if [ "$lock_status" != 'acquired' ]; then
         if [ -z "$lock_status" ]; then
             kill "$CAMPAIGN_LOCK_PID" 2>/dev/null || true
-            wait "$CAMPAIGN_LOCK_PID" 2>/dev/null || true
+            status_error "Timed out while waiting for the campaign ownership lock: $manifest"
         else
-            wait "$CAMPAIGN_LOCK_PID" 2>/dev/null || true
+            status_error "Campaign is already owned by another process: $manifest"
         fi
+        wait "$CAMPAIGN_LOCK_PID" 2>/dev/null || true
         rm -f -- "$CAMPAIGN_LOCK_READY" "$CAMPAIGN_LOCK_RELEASE"
         CAMPAIGN_LOCK_PID=''
         CAMPAIGN_LOCK_READY=''
         CAMPAIGN_LOCK_RELEASE=''
-        status_error "Campaign is already owned by another process: $manifest"
         return 1
     fi
     return 0
@@ -1941,7 +1941,7 @@ function init_session_stats_logfile() {
     fi
 
     session_stamp=$(date '+%Y%m%d-%H%M%S')
-    SESSION_STATS_LOGFILE="$logs_dir/session-${session_stamp}-${BASHPID}.log"
+    SESSION_STATS_LOGFILE="$logs_dir/session-${session_stamp}-${BASHPID:-$$}.log"
 
     if [ "$default_logs" -eq 1 ]; then
         if ! ensure_private_directory "$logs_dir"; then

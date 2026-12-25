@@ -5,6 +5,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -69,7 +70,7 @@ class CampaignExecutionTests(unittest.TestCase):
         self.temp.cleanup()
 
     def run_cli(self, *args):
-        return subprocess.run(['bash', './hash-cracker.sh', '--no-session-log', *map(str, args)],
+        return subprocess.run(['/bin/bash', './hash-cracker.sh', '--no-session-log', *map(str, args)],
                               cwd=REPO, env=self.env, capture_output=True, text=True, timeout=90)
 
     def calls(self):
@@ -78,6 +79,40 @@ class CampaignExecutionTests(unittest.TestCase):
     def plan(self, job=9, path=None):
         result = self.run_cli('--plan', job, '--output', path or self.manifest)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_slow_lock_status_does_not_look_like_another_owner(self):
+        # Leave every file empty for a moment before its text is written.
+        modules = self.root / 'modules'
+        modules.mkdir()
+        (modules / 'sitecustomize.py').write_text(
+            'import pathlib, time\n'
+            'def slow_write_text(path, text, *args, **options):\n'
+            "    with open(path, 'w') as stream:\n"
+            '        time.sleep(1)\n'
+            '        stream.write(text)\n'
+            'pathlib.Path.write_text = slow_write_text\n'
+        )
+        self.env['PYTHONPATH'] = str(modules)
+        self.plan()
+
+        state = Path(f'{self.manifest}.state')
+        self.assertEqual([path.name for path in state.glob('lock-*')], [])
+        ready, release = state / 'owner.ready', state / 'owner.release'
+        owner = subprocess.Popen([sys.executable, 'scripts/campaign.py', 'lock-hold',
+                                  '--manifest', str(self.manifest), '--ready', str(ready),
+                                  '--release', str(release), '--owner', str(os.getpid())],
+                                 cwd=REPO, env=self.env)
+        try:
+            deadline = time.monotonic() + 30
+            while not ready.exists() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            self.assertEqual(ready.read_text(), 'acquired\n')
+            result = self.run_cli('--execute', self.manifest)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn('Campaign is already owned by another process', result.stdout)
+        finally:
+            release.touch()
+            owner.wait(timeout=30)
 
     def check_stop_resume(self, stop, expected_rc, resumable):
         self.env['FIXTURE_STOP'] = stop
@@ -267,8 +302,10 @@ class CampaignExecutionTests(unittest.TestCase):
     def test_interruption_between_commands_reuses_frozen_inputs(self):
         # The config is sourced again inside the processor subshell, so this PID
         # identifies only our fixture processor, including command substitutions.
+        # Bash 3.2 on macOS has no BASHPID.
         with (self.root / 'config').open('a') as stream:
-            stream.write('\nexport FIXTURE_PROCESSOR_PID=$BASHPID\n')
+            stream.write('\nexport FIXTURE_PROCESSOR_PID='
+                         "${BASHPID:-$(exec sh -c 'echo $PPID')}\n")
         binaries = self.root / 'bin'
         binaries.mkdir()
         wrapper = binaries / 'python3'

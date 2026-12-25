@@ -1,4 +1,4 @@
-name: Plaintext Portability
+name: Portability
 
 on:
   push:
@@ -11,10 +11,10 @@ permissions:
   contents: read
 
 jobs:
-  plaintext-portability:
-    name: Plaintext tests (${{ matrix.platform }})
+  portability:
+    name: Python tests (${{ matrix.platform }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 10
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -44,5 +44,5 @@ jobs:
           /bin/bash --version | head -n 1
           python3 --version
 
-      - name: Run plaintext and processor regressions
-        run: make test-plaintext
+      - name: Run plaintext, processor, and campaign tests
+        run: make test-campaign

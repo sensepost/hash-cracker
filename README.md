@@ -68,11 +68,11 @@ These are only needed for specific menu options.
   - Needed for option `17` (Markov password generation)
 
 The default smoke suite simulates Darwin on Linux and verifies the portable
-shell filesystem paths without invoking native helpers. CI also runs options
-`10`, `11`, and `17` with the bundled helpers and a stand-in for Hashcat, on Linux
-and on Apple Silicon with macOS 26. Before closing a macOS release validation, run
-option `12` with `pyenchant` and one job with a real Hashcat on an Apple Silicon
-host; Intel macOS is not a supported target.
+shell filesystem paths without invoking native helpers. CI also runs the campaign
+tests, and options `10`, `11`, and `17` with the bundled helpers, on Linux and on
+Apple Silicon with macOS 26. All of these use a stand-in for Hashcat. Before
+closing a macOS release validation, run option `12` with `pyenchant` and one job
+with a real Hashcat on an Apple Silicon host; Intel macOS is not a supported target.
 
 Notes:
 

@@ -84,7 +84,7 @@ class RecoveryTests(unittest.TestCase):
             self.assertEqual(ready.read_text().strip(), 'acquired')
             lock = state / 'campaign.lock'
             inode = lock.stat().st_ino
-            result = subprocess.run(['bash', '-c',
+            result = subprocess.run(['/bin/bash', '-c',
                 'source hash-cracker.sh; CAMPAIGN_EXECUTE="$1"; STATSEXPORT="$2"; export_session_stats_json',
                 '_', str(alias), str(lock)], cwd=fixtures.REPO_ROOT, capture_output=True)
             self.assertNotEqual(result.returncode, 0)
@@ -420,14 +420,26 @@ class RecoveryTests(unittest.TestCase):
             (logs / f'session-{n}.log').write_text('keep')
         for value, expected in [('0', '0'), ('8', '8'), ('08', '8'), ('010', '10'),
                                 ('2147483647', '2147483647')]:
-            proc = subprocess.run(['bash', '-c', 'source hash-cracker.sh; normalize_session_log_keep "$1"', '_', value],
+            proc = subprocess.run(['/bin/bash', '-c', 'source hash-cracker.sh; normalize_session_log_keep "$1"', '_', value],
                                   cwd=fixtures.REPO_ROOT, capture_output=True, text=True)
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertEqual(proc.stdout.strip(), expected)
-        proc = subprocess.run(['bash', '-c', 'source hash-cracker.sh; prune_session_logs "$1" 18446744073709551616', '_', str(logs)],
+        proc = subprocess.run(['/bin/bash', '-c', 'source hash-cracker.sh; prune_session_logs "$1" 18446744073709551616', '_', str(logs)],
                               cwd=fixtures.REPO_ROOT, capture_output=True)
         self.assertNotEqual(proc.returncode, 0)
         self.assertEqual(len(list(logs.iterdir())), 3)
+
+    def test_session_log_name_contains_the_process_id(self):
+        # Bash 3.2 on macOS has no BASHPID.
+        result = subprocess.run(
+            ['/bin/bash', '-c', 'unset BASHPID; source hash-cracker.sh; init_session_stats_logfile; '
+             'printf "%s\\n" "$$" "$SESSION_STATS_LOGFILE"'],
+            cwd=fixtures.REPO_ROOT, env=dict(os.environ, SESSION_LOG_DIR=str(self.root / 'logs')),
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        pid, path = result.stdout.splitlines()[-2:]
+        self.assertRegex(path, rf'/session-\d{{8}}-\d{{6}}-{pid}\.log\Z')
 
     def test_campaign_decimal_controls_are_ascii_locale_independent_and_bounded(self):
         locales = subprocess.run(
@@ -452,7 +464,7 @@ class RecoveryTests(unittest.TestCase):
             with self.subTest(value=value, maximum=maximum):
                 result = subprocess.run(
                     [
-                        'bash', '-c',
+                        '/bin/bash', '-c',
                         'source hash-cracker.sh; normalize_bounded_positive_decimal "$1" "$2"',
                         '_', value, maximum,
                     ], cwd=fixtures.REPO_ROOT, env=env, capture_output=True, text=True,
@@ -469,7 +481,7 @@ class RecoveryTests(unittest.TestCase):
             with self.subTest(value=value, maximum=maximum):
                 result = subprocess.run(
                     [
-                        'bash', '-c',
+                        '/bin/bash', '-c',
                         'source hash-cracker.sh; normalize_bounded_positive_decimal "$1" "$2"',
                         '_', value, maximum,
                     ], cwd=fixtures.REPO_ROOT, env=env, capture_output=True, text=True,
