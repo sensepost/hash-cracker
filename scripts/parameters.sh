@@ -309,14 +309,18 @@ if [ -n "$CAMPAIGN_PLAN" ]; then
 fi
 
 CONFIGFILE="${HASH_CRACKER_CONFIG:-hash-cracker.conf}"
-# shellcheck disable=SC2034
-STATICCONFIG=true
 COUNTER=0
 
 if [ ! -f "$CONFIGFILE" ]; then
     status_error "Missing required configuration file: $CONFIGFILE"
     exit 1
 fi
+
+# Without a slash, Bash would look for the file in PATH first.
+case "$CONFIGFILE" in
+    */*) ;;
+    *) CONFIGFILE="./$CONFIGFILE" ;;
+esac
 
 # Only the configuration sets this array, never the environment.
 HASHCAT_ARGS=()

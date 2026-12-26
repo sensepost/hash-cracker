@@ -207,10 +207,12 @@ Export stats JSON with full log history:
 ./hash-cracker.sh --stats-export /tmp/hash-cracker-stats.json --stats-export-scope all
 ```
 
-Run non-interactive health checks:
+Run non-interactive health checks. With a preset or job, the tools for it must be
+present. Otherwise, a missing optional tool only gives a warning:
 
 ```bash
 ./hash-cracker.sh --self-test
+./hash-cracker.sh --self-test --preset deep
 ```
 
 Create and run a reproducible campaign plan (requires `python3`):
@@ -336,7 +338,7 @@ By default, `hash-cracker` enables optimized kernels, enables loopback, disables
 - `--execute PATH` - execute a campaign manifest from its first incomplete step
 - `--resume PATH` - resume an interrupted or failed campaign manifest
 - `--campaign-status PATH` - show the progress of a campaign manifest without changing it
-- `--self-test`, `--doctor` - run non-interactive configuration and dependency checks, then exit with status code
+- `--self-test`, `--doctor` - check the configuration and tools without cracking. Exit code `0` means ready, also with warnings about optional tools; `1` means that something is missing or wrong. Add `--preset NAME` or `--job ID` to require the tools of those jobs.
 
 ## Built-In Presets
 

@@ -447,6 +447,32 @@ os.execv({sys.executable!r}, [{sys.executable!r}, *args])
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(self.calls()[0]['inputs'], self.calls()[1]['inputs'])
 
+    def test_failed_cleanup_check_keeps_the_saved_input(self):
+        binaries = self.root / 'bin'
+        binaries.mkdir()
+        wrapper = binaries / 'python3'
+        wrapper.write_text(f'''#!{sys.executable}
+import os, pathlib, signal, sys
+root = pathlib.Path(os.environ['FIXTURE_ROOT'])
+if sys.argv[1:3] == ['scripts/campaign.py', 'path-preserved'] and (root / 'kill-check').exists():
+    os.kill(os.getpid(), signal.SIGKILL)
+os.execv({sys.executable!r}, [{sys.executable!r}, *sys.argv[1:]])
+''')
+        wrapper.chmod(0o700)
+        self.env['PATH'] = str(binaries) + os.pathsep + self.env['PATH']
+        self.env['FIXTURE_STOP'] = '3'
+        self.plan()
+        (self.root / 'kill-check').touch()
+        result = self.run_cli('--execute', self.manifest)
+        self.assertEqual(result.returncode, 130, result.stdout + result.stderr)
+        self.assertIn('(exit code 137). Keeping it.', result.stderr)
+        (self.root / 'kill-check').unlink()
+        result = self.run_cli('--resume', self.manifest)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.calls()[1]['inputs'], self.calls()[2]['inputs'])
+        workspace = Path(f'{self.manifest}.state') / 'workspace'
+        self.assertEqual([path for path in workspace.rglob('*') if path.is_file()], [])
+
     def test_plan_execute_resume_via_symlink(self):
         alias = self.root / 'alias.json'
         alias.symlink_to(self.manifest)

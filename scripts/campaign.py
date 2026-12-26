@@ -27,6 +27,7 @@ ADDED_RUNTIME = ("fingerprint_segment_max", "hashcat_args", "mask_speed", "mask_
 LEGACY_TEMPFILE_PREFIX = "hash-cracker-campaign-"
 # Hashcat stopped early: quit, checkpoint, runtime limit, or finish.
 RESUMABLE_EXIT_CODES = (2, 3, 4, 5)
+NOT_PRESERVED = 3
 
 
 class CampaignError(Exception):
@@ -1296,6 +1297,7 @@ def update_step(args: argparse.Namespace) -> None:
 
 
 def path_is_preserved(args: argparse.Namespace) -> int:
+    """Return 0 when the campaign needs the file. A failure must differ from NOT_PRESERVED."""
     manifest = load_manifest(args.manifest)
     step = get_step(manifest, args.index, args.step_id)
     if any(args.path == item["path"] for item in step.get("generated_inputs", [])):
@@ -1305,22 +1307,7 @@ def path_is_preserved(args: argparse.Namespace) -> int:
         for command in step.get("commands", [])
     ):
         return 0
-    return 1
-
-
-def input_is_preserved(args: argparse.Namespace) -> int:
-    manifest = load_manifest(args.manifest)
-    step = get_step(manifest, args.index, args.step_id)
-    command_index = step.get("current_command")
-    commands = step.get("commands", [])
-    if (
-        isinstance(command_index, int)
-        and 0 <= command_index < len(commands)
-        and commands[command_index].get("state") == "running"
-        and args.path in commands[command_index].get("preserved_inputs", [])
-    ):
-        return 0
-    return 1
+    return NOT_PRESERVED
 
 
 def write_lock_status(path: Path, status: str) -> None:
@@ -1366,8 +1353,31 @@ def hold_campaign_lock(args: argparse.Namespace) -> int:
     return 0
 
 
+def lock_is_held(manifest_path: str) -> bool:
+    """Try to share the campaign lock. Its owner holds it exclusively. In doubt, it is held."""
+    lock_path = campaign_state_dir(manifest_path) / "campaign.lock"
+    try:
+        descriptor = os.open(lock_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except OSError:
+        return False
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except OSError:
+        return True
+    finally:
+        os.close(descriptor)
+    return False
+
+
 def running_owner(manifest_path: str) -> int | None:
-    """Find the live process that reported the campaign lock, without taking it."""
+    """Find the live process that reported the campaign lock and still holds it."""
+    owner = reported_owner(manifest_path)
+    # A crash leaves the report behind, and another program can get the same process number.
+    return owner if owner is not None and lock_is_held(manifest_path) else None
+
+
+def reported_owner(manifest_path: str) -> int | None:
+    """Find a live process number among the reports of lock owners."""
     for path in campaign_state_dir(manifest_path).glob("lock-ready-*"):
         match = re.fullmatch(r"lock-ready-(\d+)-\d+", path.name)
         try:
@@ -1612,13 +1622,6 @@ def parser() -> argparse.ArgumentParser:
     preserved_parser.add_argument("--step-id", required=True)
     preserved_parser.add_argument("--path", required=True)
     preserved_parser.set_defaults(handler=path_is_preserved)
-
-    input_preserved_parser = commands.add_parser("input-preserved")
-    input_preserved_parser.add_argument("--manifest", required=True)
-    input_preserved_parser.add_argument("--index", type=int, required=True)
-    input_preserved_parser.add_argument("--step-id", required=True)
-    input_preserved_parser.add_argument("--path", required=True)
-    input_preserved_parser.set_defaults(handler=input_is_preserved)
 
     lock_parser = commands.add_parser("lock-hold")
     lock_parser.add_argument("--manifest", required=True)
