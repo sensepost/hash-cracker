@@ -10,12 +10,15 @@
   `--resume` continues the same command. Before, the progress of that command was
   lost. The finish key `f` also pauses the campaign. Before, the next command
   started at once. (#152)
-- Installing or removing CeWL, or another `MKPASS_BIN`, no longer blocks a
-  campaign. Campaigns do not use these tools. If another file was added or is
-  missing, the error names it. (#155)
+- Installing or removing CeWL, or another `MKPASS_BIN`, no longer blocks a campaign
+  that v6.17.1 or later planned. Campaigns do not use these tools. If another file
+  was added or is missing, the error names it. (#155)
 - After an update, `--campaign-status` and `--resume` name the version that planned
   the campaign, and how to go back to it. The status recommended a command that
-  could not work, and the error did not explain why. (#156)
+  could not work, and the error did not explain why. If you go back to a version
+  before v6.17.1, pause with Ctrl+C or `c` there, not with `q` or `f`. (#156)
+- `--resume` of a finished campaign no longer fails after an update or a changed
+  input. It deletes files that were left, and reports that nothing remains. (#156)
 
 ## v6.17.0 - Campaign Status
 

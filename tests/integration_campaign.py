@@ -36,7 +36,7 @@ def quit_with_key(env, *args):
             os.write(terminal, b'q')
             pressed = True
     os.close(terminal)
-    return os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), output.decode(errors='replace')
+    return os.WEXITSTATUS(os.waitpid(pid, 0)[1]), output.decode(errors='replace')
 
 
 def main():

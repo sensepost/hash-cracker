@@ -257,8 +257,6 @@ class CampaignExecutionTests(unittest.TestCase):
         def make_old():
             manifest = json.loads(self.manifest.read_text())
             manifest['release'] = 'v6.0.1 "Old Release"'
-            script = next(item for item in manifest['artifacts'] if item['path'].endswith('/hash-cracker.sh'))
-            script['sha256'] = '0' * 64
             self.manifest.write_text(json.dumps(manifest))
             return self.manifest.read_bytes()
 
@@ -518,7 +516,8 @@ os.execv({sys.executable!r}, [{sys.executable!r}, *args])
     @unittest.skipIf(os.geteuid() == 0, 'root ignores directory permissions')
     def test_resume_deletes_files_that_a_completed_step_left(self):
         cases = [('unchanged', 0, 'Campaign has no incomplete steps'),
-                 ('changed-input', 1, 'changed')]
+                 ('other-release', 0, 'Campaign has no incomplete steps'),
+                 ('changed-input', 1, 'campaign input changed for wordlist')]
         for name, expected_rc, message in cases:
             with self.subTest(name):
                 manifest = self.root / f'{name}.json'
@@ -536,8 +535,13 @@ os.execv({sys.executable!r}, [{sys.executable!r}, *args])
                 self.assertEqual(step['pending_cleanup'], left)
                 calls = len(self.calls())
 
+                stopped = json.loads(manifest.read_text())
+                if name == 'other-release':
+                    stopped['release'] = 'v6.0.1 "Old Release"'
                 if name == 'changed-input':
                     (self.root / 'words').write_text('changed\n')
+                    stopped['steps'].append(dict(step, id='step-002-job-14', state='pending', pending_cleanup=[]))
+                manifest.write_text(json.dumps(stopped))
                 resumed = self.run_cli('--resume', manifest)
                 output = resumed.stdout + resumed.stderr
                 self.assertEqual(resumed.returncode, expected_rc, output)

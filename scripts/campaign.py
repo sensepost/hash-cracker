@@ -638,14 +638,11 @@ def print_workspace(args: argparse.Namespace) -> None:
 
 
 def other_release_advice(manifest: dict, release: str) -> str:
-    """Explain how to run a plan of another release. Empty if this release made it.
-
-    A release always changes files that the plan has fingerprinted.
-    """
+    """Explain how to run a plan of another release. Empty if this release made it."""
     version = re.compile(r"v[0-9]+(\.[0-9]+)+")
     planned = version.match(str(manifest.get("release")))
     current = version.match(release)
-    if not manifest.get("artifacts") or not planned or not current or planned[0] == current[0]:
+    if not planned or not current or planned[0] == current[0]:
         return ""
     return (
         f"This campaign was planned by {planned[0]}, and only that version can run it. "
@@ -660,6 +657,11 @@ def list_paths(paths: list[str]) -> str:
 
 def validate_manifest(args: argparse.Namespace) -> None:
     manifest = load_manifest(args.manifest)
+    if incomplete_step(manifest) is None:
+        return
+    advice = other_release_advice(manifest, args.release)
+    if advice:
+        raise CampaignError(advice)
     expected_artifacts = manifest.get("artifacts")
     if expected_artifacts is not None:
         if not isinstance(expected_artifacts, list) or not expected_artifacts:
@@ -682,10 +684,6 @@ def validate_manifest(args: argparse.Namespace) -> None:
             path for path, artifact in current_by_path.items()
             if path not in added and artifact["sha256"] != expected_by_path[path]["sha256"]
         ]
-        if added or missing or changed:
-            advice = other_release_advice(manifest, args.release)
-            if advice:
-                raise CampaignError(advice)
         if added or missing:
             details = [
                 f"{label}: {list_paths(paths)}"
@@ -696,7 +694,10 @@ def validate_manifest(args: argparse.Namespace) -> None:
                 "undo this change or create a new plan"
             )
         if changed:
-            raise CampaignError(f"campaign artifact changed: {list_paths(changed)}")
+            raise CampaignError(
+                f"campaign artifact changed: {list_paths(changed)}; "
+                "undo this change or create a new plan"
+            )
 
     current_paths = {
         "config": args.config,
@@ -760,15 +761,24 @@ def validate_manifest(args: argparse.Namespace) -> None:
     print(f"Campaign validated: {args.manifest}")
 
 
-def next_step(args: argparse.Namespace) -> int:
-    manifest = load_manifest(args.manifest)
+def incomplete_step(manifest: dict) -> int | None:
+    """Return the index of the first step that has something left to run."""
     for index, step in enumerate(manifest["steps"]):
         if step.get("state") != "completed" or any(
             command.get("state") != "completed" for command in step["commands"]
         ):
-            print(f"{index}|{step['id']}|{step['job']}|{step['name']}")
-            return 0
-    return 2
+            return index
+    return None
+
+
+def next_step(args: argparse.Namespace) -> int:
+    manifest = load_manifest(args.manifest)
+    index = incomplete_step(manifest)
+    if index is None:
+        return 2
+    step = manifest["steps"][index]
+    print(f"{index}|{step['id']}|{step['job']}|{step['name']}")
+    return 0
 
 
 def get_step(manifest: dict, index: int, step_id: str) -> dict:

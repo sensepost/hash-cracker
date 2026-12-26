@@ -552,9 +552,21 @@ class CampaignContractTests(unittest.TestCase):
         for release in (None, "", "main; true"):
             changed = dict(manifest, release=release)
             self.assertEqual(campaign.other_release_advice(changed, 'v6.10.0 "New"'), "")
-        # Plans without fingerprints are not tied to a release.
-        del manifest["artifacts"]
-        self.assertEqual(campaign.other_release_advice(manifest, 'v6.10.0 "New"'), "")
+
+    def test_finished_campaign_needs_no_validation(self) -> None:
+        args = self.create_args()
+        args.release = 'v6.9.0 "Old"'
+        campaign.create_manifest(args)
+        args.release = 'v6.10.0 "New"'
+        args = argparse.Namespace(**vars(args), manifest=str(self.manifest))
+        with self.assertRaisesRegex(campaign.CampaignError, "git checkout v6.9.0"):
+            campaign.validate_manifest(args)
+
+        manifest = json.loads(self.manifest.read_text(encoding="utf-8"))
+        manifest["steps"][0]["state"] = "completed"
+        manifest["steps"][0]["commands"][0]["state"] = "completed"
+        self.manifest.write_text(json.dumps(manifest), encoding="utf-8")
+        campaign.validate_manifest(args)
 
     def test_validation_rejects_changed_configuration(self) -> None:
         args = self.create_args()
