@@ -70,13 +70,19 @@ for raw_line in trace_path.read_text(errors="replace").splitlines():
         covered[source_map[traced_path]].add(int(match.group(2)))
 
 
+def fail(path, line, message):
+    """Report no numbers when the parser missed a part of a script: they would be wrong."""
+    raise SystemExit(f"Cannot measure {path}: line {line} starts {message}.")
+
+
 def measured_lines(path):
     lines = path.read_text(errors="replace").splitlines()
     measured = set()
     heredoc_marker = None
-    multiline_awk = False
+    awk_quote = None
     array_literal = False
     continuation = False
+    block_start = None
 
     for number, line in enumerate(lines, 1):
         stripped = line.strip()
@@ -86,9 +92,9 @@ def measured_lines(path):
                 heredoc_marker = None
             continue
 
-        if multiline_awk:
-            if re.match(r"^['\"]\s+", stripped):
-                multiline_awk = False
+        if awk_quote:
+            if stripped.startswith(awk_quote):
+                awk_quote = None
             continue
 
         if array_literal:
@@ -128,6 +134,7 @@ def measured_lines(path):
             continue
         if re.match(r"^(?:local\s+)?[A-Za-z_][A-Za-z0-9_]*=\($", stripped):
             array_literal = True
+            block_start = number
             continue
         if stripped.startswith(("for ", "while ", "until ", "case ")):
             continuation = line.rstrip().endswith("\\")
@@ -142,11 +149,13 @@ def measured_lines(path):
         )
         if heredoc_match:
             heredoc_marker = heredoc_match.group(2)
+            block_start = number
             measured.add(number)
             continue
 
         if re.search(r"\bawk\b.*\s['\"]\s*$", line):
-            multiline_awk = True
+            awk_quote = line.rstrip()[-1]
+            block_start = number
             if not line.lstrip().startswith("awk ") or not number > 1 or not lines[number - 2].strip().endswith("$("):
                 measured.add(number)
             continue
@@ -154,6 +163,8 @@ def measured_lines(path):
         measured.add(number)
         continuation = line.rstrip().endswith("\\")
 
+    if heredoc_marker or awk_quote or array_literal:
+        fail(path, block_start, "a block without an end")
     return measured
 
 
@@ -163,6 +174,7 @@ def logical_line_map(path):
     continuation_start = None
     command_substitution_start = None
     multiline_awk_start = None
+    awk_quote = None
 
     for number, line in enumerate(lines, 1):
         stripped = line.strip()
@@ -181,7 +193,7 @@ def logical_line_map(path):
 
         if multiline_awk_start is not None:
             line_map[number] = multiline_awk_start
-            if re.match(r"^['\"]\s+", stripped):
+            if stripped.startswith(awk_quote):
                 multiline_awk_start = None
             continue
 
@@ -190,10 +202,14 @@ def logical_line_map(path):
             command_substitution_start = number
         elif re.search(r"\bawk\b.*\s['\"]\s*$", line):
             multiline_awk_start = number
+            awk_quote = line.rstrip()[-1]
 
         if line.rstrip().endswith("\\"):
             continuation_start = number
 
+    block_start = command_substitution_start or multiline_awk_start
+    if block_start is not None:
+        fail(path, block_start, "a block without an end")
     return line_map
 
 
@@ -239,14 +255,17 @@ total_covered = 0
 total_functions = 0
 total_functions_covered = 0
 for path in source_files:
-    measured = measured_lines(path)
     line_map = logical_line_map(path)
+    # A command that spans several lines counts once.
+    measured = {number for number in measured_lines(path) if line_map[number] == number}
     covered_line_numbers = {
         line_map.get(number, number) for number in covered[path]
     } & measured
     covered_lines = len(covered_line_numbers)
     functions = []
     for name, start, end in function_ranges(path):
+        if not measured & set(range(start, end + 1)):
+            fail(path, start, f"{name}(), which has no measured lines")
         function_covered = bool(covered_line_numbers & set(range(start + 1, end)))
         functions.append(
             {

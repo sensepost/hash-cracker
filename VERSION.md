@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Fixed
+
+- The Bash coverage report measures every script to its end again. Since v6.16.11
+  it left out the last third of `hash-cracker.sh`. `make coverage` now fails when
+  it cannot measure a part. (#157)
+
+### Changed
+
+- The CI workflow for lint, tests, and coverage can only read the repository, and
+  its jobs stop after 20 minutes. (#164)
+
 ## v6.17.1 - Paused Campaigns
 
 ### Fixed

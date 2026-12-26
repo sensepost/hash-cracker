@@ -257,7 +257,7 @@ Run the smoke suite with Bash coverage (requires `python3`):
 make coverage
 ```
 
-The report is written to `coverage/` and includes HTML and JSON output, including executable-line and function coverage. Coverage uses Bash’s execution trace so nested `bash -lc` test cases and sourced processor scripts are attributed to the application files. The measured application scope excludes bundled wordlists, rules, and third-party helper binaries; it also excludes shell-only syntax, here-document data, and embedded `awk` source that Bash cannot execute or trace as Bash lines. When `coverage-baseline.txt` or `function-coverage-baseline.txt` is absent, the run writes a candidate under `coverage/`; once a baseline is committed, subsequent coverage runs fail if the corresponding metric decreases.
+The report is written to `coverage/` and includes HTML and JSON output, including executable-line and function coverage. Coverage uses Bash’s execution trace so nested `bash -lc` test cases and sourced processor scripts are attributed to the application files. The measured application scope excludes bundled wordlists, rules, and third-party helper binaries; it also excludes shell-only syntax, here-document data, and embedded `awk` source that Bash cannot execute or trace as Bash lines. The run fails when it cannot measure a script completely, for example because it does not find the end of an `awk` program: start a line with the closing quote. When `coverage-baseline.txt` or `function-coverage-baseline.txt` is absent, the run writes a candidate under `coverage/`; once a baseline is committed, subsequent coverage runs fail if the corresponding metric decreases.
 
 Python campaign coverage is measured separately with:
 
