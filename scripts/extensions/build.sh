@@ -9,7 +9,8 @@ output="${1:-$PWD}"
 mkdir -p "$output"
 output="$(cd "$output" && pwd)"
 build="$(mktemp -d)"
-trap 'rm -rf -- "$build"' EXIT
+# Go writes the Go version that it downloads as read-only files.
+trap 'chmod -R u+w "$build"; rm -rf -- "$build"' EXIT
 
 # Settings of the user must not change the result.
 export GOENV=off GOFLAGS='-trimpath -modcacherw' GOTOOLCHAIN=go1.27.4 CGO_ENABLED=0
