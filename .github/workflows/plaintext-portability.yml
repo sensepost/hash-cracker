@@ -22,6 +22,9 @@ jobs:
           - platform: Linux
             runner: ubuntu-24.04
             architecture: x86_64
+          - platform: Linux arm64
+            runner: ubuntu-24.04-arm
+            architecture: aarch64
           - platform: macOS arm64
             runner: macos-26
             architecture: arm64

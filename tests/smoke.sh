@@ -461,7 +461,7 @@ for plaintext_job in 9 10 11 12 13 14 17 19; do
 done
 run_case helper_missing_markov_helper bash -lc "source '$REPO_ROOT/hash-cracker.sh'; MACHINE=Linux; MKPASS_BIN='$TMP_DIR/missing-markov-helper'; if check_job_dependencies 17; then exit 1; else exit 0; fi"
 assert_rc_eq 0
-assert_contains "Option 17 requires Markov helper '$TMP_DIR/missing-markov-helper'."
+assert_contains "Option 17 requires '$TMP_DIR/missing-markov-helper'."
 
 run_case helper_self_test_hashcat_available bash -lc "source '$REPO_ROOT/hash-cracker.sh'; DRYRUN=''; HASHCAT_BIN=/bin/true; HASHTYPE=1000; HASHTYPE_DISPLAY='1000 NTLM'; HASHLIST='$TMP_DIR/input'; WORDLIST='$TMP_DIR/wordlist.txt'; WORDLIST2='$TMP_DIR/wordlist2.txt'; MACHINE=Linux; CEWL='$CEWL'; check_job_dependencies() { return 0; }; run_self_test"
 assert_rc_eq 0
@@ -2598,11 +2598,11 @@ fi
 EOF
 chmod +x "$PLATFORM_BIN/uname"
 
-run_case mac_job_10 bash -lc "PATH='$PLATFORM_BIN:$PATH' ./hash-cracker.sh --dry-run --job 10"
+run_case mac_job_10 env -u COMMON_SUBSTR_BIN bash -lc "PATH='$PLATFORM_BIN:$PATH' ./hash-cracker.sh --dry-run --job 10"
 assert_rc_eq 0
 assert_contains "common-substr-mac prefix/suffix"
 
-run_case mac_job_11 bash -lc "PATH='$PLATFORM_BIN:$PATH' ./hash-cracker.sh --dry-run --job 11"
+run_case mac_job_11 env -u COMMON_SUBSTR_BIN bash -lc "PATH='$PLATFORM_BIN:$PATH' ./hash-cracker.sh --dry-run --job 11"
 assert_rc_eq 0
 assert_contains "common-substr-mac generation"
 
@@ -2648,6 +2648,35 @@ chmod +x "$UNKNOWN_PLATFORM_BIN/uname"
 run_case unknown_machine bash -lc "PATH='$UNKNOWN_PLATFORM_BIN:$PATH' ./hash-cracker.sh --dry-run --job 1"
 assert_rc_eq 0
 assert_contains "PLEASE OPEN ISSUE with output of 'uname -s'. Fallback to Linux"
+
+ARM_LINUX_BIN="$TMP_DIR/arm-linux-bin"
+mkdir -p "$ARM_LINUX_BIN"
+cat >"$ARM_LINUX_BIN/uname" <<'EOF'
+#!/usr/bin/env bash
+case "${1:-}" in
+    -s) printf 'Linux\n' ;;
+    -m) printf 'aarch64\n' ;;
+esac
+EOF
+chmod +x "$ARM_LINUX_BIN/uname"
+run_case arm_linux_job_10 env -u COMMON_SUBSTR_BIN bash -lc "PATH='$ARM_LINUX_BIN:$PATH' ./hash-cracker.sh --dry-run --job 10"
+assert_rc_eq 0
+assert_contains "scripts/extensions/common-substr-linux-arm64 prefix/suffix"
+run_case arm_linux_job_17 bash -lc "printf '17\nw\n1\n10\nn\n0\n' | PATH='$ARM_LINUX_BIN:$PATH' ./hash-cracker.sh --dry-run"
+assert_rc_eq 0
+assert_contains "scripts/extensions/mkpass-linux-arm64 with"
+
+echo "[smoke] a helper program for another processor is refused before the job starts"
+OTHER_PROCESSOR_HELPER="$TMP_DIR/other-processor-helper"
+printf '\177ELF\0\0\0\0' >"$OTHER_PROCESSOR_HELPER"
+chmod +x "$OTHER_PROCESSOR_HELPER"
+run_case other_processor_job env COMMON_SUBSTR_BIN="$OTHER_PROCESSOR_HELPER" ./hash-cracker.sh --job 10
+assert_rc_eq 1
+assert_contains "Option 10 requires '$OTHER_PROCESSOR_HELPER', but it does not start on this computer ($(uname -s) $(uname -m))."
+assert_not_contains "helper preprocessing failed"
+run_case other_processor_self_test env MKPASS_BIN="$OTHER_PROCESSOR_HELPER" ./hash-cracker.sh --self-test
+assert_contains "Option 17 requires '$OTHER_PROCESSOR_HELPER', but it does not start on this computer"
+assert_not_contains "Option 10 requires"
 
 MENU_MISSING_COMMON_SUBSTR="$TMP_DIR/menu-missing-common-substr"
 run_case menu_dependency_failure bash -lc "printf '10\n0\n' | COMMON_SUBSTR_BIN='$MENU_MISSING_COMMON_SUBSTR' ./hash-cracker.sh --dry-run"
@@ -3256,7 +3285,7 @@ run_case self_test_optional_tools env COMMON_SUBSTR_BIN="$MISSING_COMMON_SUBSTR"
 assert_rc_eq 0
 assert_contains "Option 10 requires '$MISSING_COMMON_SUBSTR'."
 assert_contains "Option 10 (Prefix suffix"
-assert_contains "Option 17 requires Markov helper '$TMP_DIR/missing-mkpass'."
+assert_contains "Option 17 requires '$TMP_DIR/missing-mkpass'."
 assert_contains "Option 18 requires CeWL executable"
 assert_contains "not available. The other options work without it."
 assert_contains "Self-test passed with 4 warning(s)."

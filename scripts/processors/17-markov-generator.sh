@@ -3,7 +3,6 @@
 
 # Requirements
 processor_bootstrap
-mkpass_bin="$(markov_helper_path)"
 
 # Rules
 source scripts/rules/rules.config
@@ -39,17 +38,13 @@ read_prompt "Amount of passwords to create: " AMOUNT "Unable to read the Markov 
 
 if dry_run_enabled; then
     dryrun_note "would extract unique source words from $LIST into $tmp"
-    if [ "$MACHINE" == "Mac" ]; then
-        dryrun_note "would run mkpass-mac with ngram=$NGRAM amount=$AMOUNT and save unique passwords into $tmp2"
-    else
-        dryrun_note "would run mkpass-linux with ngram=$NGRAM amount=$AMOUNT and save unique passwords into $tmp2"
-    fi
+    dryrun_note "would run $MKPASS_BIN with ngram=$NGRAM amount=$AMOUNT and save unique passwords into $tmp2"
 else
     if ! processor_extract_plaintexts "$LIST" "$plaintext_source" | LC_ALL=C sort -u | tee "$tmp" &>/dev/null; then
         status_error "Markov source extraction failed."
         exit 1
     fi
-    if ! "$mkpass_bin" -infile "$tmp" -ngram "$NGRAM" -m "$AMOUNT" | LC_ALL=C sort -u >"$tmp2"; then
+    if ! "$MKPASS_BIN" -infile "$tmp" -ngram "$NGRAM" -m "$AMOUNT" | LC_ALL=C sort -u >"$tmp2"; then
         status_error "Markov helper failed."
         exit 1
     fi

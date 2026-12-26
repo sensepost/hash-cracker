@@ -3,7 +3,6 @@
 
 # Requirements
 processor_bootstrap
-common_substr_bin="${COMMON_SUBSTR_BIN:-scripts/extensions/common-substr-linux}"
 
 # Temporary Files
 tmp2=$(dryrun_tempfile commonsubstr-2)
@@ -15,11 +14,7 @@ trap 'processor_cleanup "$tmp2" "$tmp3" "$tmp4"' EXIT
 # Logic
 if dry_run_enabled; then
     dryrun_note "would extract plaintexts from $POTFILE to $tmp2"
-    if [ "$MACHINE" == "Mac" ]; then
-        dryrun_note "would run common-substr-mac generation into $tmp4"
-    else
-        dryrun_note "would run common-substr-linux generation into $tmp4"
-    fi
+    dryrun_note "would run $COMMON_SUBSTR_BIN generation into $tmp4"
 elif campaign_reuse_preserved_inputs "$tmp4"; then
     :
 elif [ "${CAMPAIGN_INPUT_REUSE_ERROR:-0}" -ne 0 ]; then
@@ -31,7 +26,7 @@ else
     fi
     if ! {
         LC_ALL=C sort "$tmp2" | tee "$tmp3" &>/dev/null \
-            && "$common_substr_bin" -n -f "$tmp3" >"$tmp4" \
+            && "$COMMON_SUBSTR_BIN" -n -f "$tmp3" >"$tmp4" \
             && rm -f -- "$tmp3" "$tmp2"
     }; then
         status_error "Common-substring helper preprocessing failed."

@@ -327,11 +327,26 @@ function processor_select_wordlist_mode() {
     esac
 }
 
-function markov_helper_path() {
-    if [ "$MACHINE" == "Mac" ]; then
-        printf '%s' "${MKPASS_BIN:-scripts/extensions/mkpass-mac}"
-    else
-        printf '%s' "${MKPASS_BIN:-scripts/extensions/mkpass-linux}"
+# Fail when a helper program is missing, or when this computer cannot run it.
+function check_helper_program() {
+    local option="$1" helper="$2" variable="$3"
+    local fix="restore the bundled file, or set $variable to an executable for this computer."
+    local status=0
+
+    if [ ! -x "$helper" ]; then
+        dependency_fail "Option $option requires '$helper'." "$fix"
+        return 1
+    fi
+    if dry_run_enabled; then
+        return 0
+    fi
+    # From 126 the program did not run: it is for another processor, or the system stopped it.
+    "$helper" -h </dev/null >/dev/null 2>&1 || status=$?
+    if [ "$status" -ge 126 ]; then
+        dependency_fail \
+            "Option $option requires '$helper', but it does not start on this computer ($(uname -s) $(uname -m))." \
+            "$fix"
+        return 1
     fi
 }
 
@@ -375,11 +390,9 @@ function check_token_mask_dependency() {
 
 function check_job_dependencies() {
     local selected="$1"
-    local common_substr_bin
     local statsgen
     local maskgen
     local rulegen
-    local markov_bin
 
     case "$selected" in
         9 | 10 | 11 | 12 | 13 | 14 | 17 | 19)
@@ -394,17 +407,7 @@ function check_job_dependencies() {
 
     case "$selected" in
         10 | 11)
-            if [ "$MACHINE" == "Mac" ]; then
-                common_substr_bin="${COMMON_SUBSTR_BIN:-scripts/extensions/common-substr-mac}"
-            else
-                common_substr_bin="${COMMON_SUBSTR_BIN:-scripts/extensions/common-substr-linux}"
-            fi
-            if [ ! -x "$common_substr_bin" ]; then
-                dependency_fail \
-                    "Option $selected requires '$common_substr_bin'." \
-                    "install/build common-substr and make it executable (e.g. chmod +x '$common_substr_bin')."
-                return 1
-            fi
+            check_helper_program "$selected" "$COMMON_SUBSTR_BIN" COMMON_SUBSTR_BIN || return 1
             ;;
         12)
             rulegen='scripts/extensions/pack/rulegen.py'
@@ -432,13 +435,7 @@ function check_job_dependencies() {
             fi
             ;;
         17)
-            markov_bin="$(markov_helper_path)"
-            if [ ! -x "$markov_bin" ]; then
-                dependency_fail \
-                    "Option 17 requires Markov helper '$markov_bin'." \
-                    "restore the bundled mkpass helper or set MKPASS_BIN to an executable path."
-                return 1
-            fi
+            check_helper_program 17 "$MKPASS_BIN" MKPASS_BIN || return 1
             ;;
         18)
             if [ -z "$CEWL" ] || [ ! -x "$CEWL" ]; then

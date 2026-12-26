@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Added
+
+- The helper programs of jobs `10`, `11`, and `17` also run on ARM64 Linux. (#166)
+
+### Changed
+
+- The helper programs are built from a known source commit with
+  `scripts/extensions/build.sh`. CI builds them again and compares the checksums. The new
+  `common-substr` is up to 40% faster and gives the same candidates. (#166)
+
+### Fixed
+
+- The self-test and the jobs refuse a helper program that cannot run on this computer.
+  Before, the self-test accepted it, and the job failed later. (#166)
+
 ## v6.18.1 - Clear Checks
 
 ### Fixed
