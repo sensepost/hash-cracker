@@ -61,7 +61,8 @@ jobs:
       - name: Install Hashcat and a CPU driver
         run: |
           sudo apt-get update --quiet
-          sudo apt-get install --quiet --yes --no-install-recommends hashcat pocl-opencl-icd
+          sudo apt-get install --quiet --yes --no-install-recommends \
+            hashcat ocl-icd-libopencl1 pocl-opencl-icd
 
       - name: Verify Hashcat backend
         run: |
