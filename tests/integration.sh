@@ -98,7 +98,7 @@ printf 'word\n' >"$WORDLIST2"
 
 {
     printf '%s\n' '#!/usr/bin/env bash' 'set -euo pipefail'
-    printf 'if [ "$#" -eq 1 ] && [ "$1" = --help ]; then exec %q "$@"; fi\n' "$HASHCAT_BIN"
+    printf 'if [ "$#" -eq 1 ] && { [ "$1" = --help ] || [ "$1" = -hh ]; }; then exec %q "$@"; fi\n' "$HASHCAT_BIN"
     printf 'COUNTER_FILE=%q\n' "$SESSION_COUNTER"
     printf '%s\n' 'counter=0' 'if [ -s "$COUNTER_FILE" ]; then read -r counter <"$COUNTER_FILE"; fi'
     printf '%s\n' 'counter=$((counter + 1))' 'printf "%s\\n" "$counter" >"$COUNTER_FILE"'
@@ -115,6 +115,14 @@ chmod 700 "$HASHCAT_WRAPPER"
     printf 'WORDLIST=%q\n' "$WORDLIST"
     printf 'WORDLIST2=%q\n' "$WORDLIST2"
 } >"$CONFIG_PATH"
+
+echo "[integration] searching the hash types of the real Hashcat"
+FOUND_TYPES="$(HOME="$TMP_DIR/home" HASH_CRACKER_CONFIG="$CONFIG_PATH" ./hash-cracker.sh --search md5 2>&1)" || true
+if ! grep -Eq '^ *0 \| MD5$' <<<"$FOUND_TYPES" || grep -Fq 'bundled list' <<<"$FOUND_TYPES"; then
+    echo "[integration] --search did not read the hash types from Hashcat." >&2
+    printf '%s\n' "$FOUND_TYPES" >&2
+    exit 1
+fi
 
 run_hash_cracker() {
     local name="$1"

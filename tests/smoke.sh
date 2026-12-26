@@ -59,21 +59,6 @@ export PS4
 set -x
 EOF
 
-EDGE_AWK_BIN="$TMP_DIR/edge-awk-bin"
-mkdir -p "$EDGE_AWK_BIN"
-REAL_AWK="$(command -v awk)"
-cat >"$EDGE_AWK_BIN/awk" <<EOF
-#!/usr/bin/env bash
-for argument do
-    if [ "\$argument" = 'scripts/extensions/hashtypes' ]; then
-        printf '1000 1000\\n'
-        exit 0
-    fi
-done
-exec '$REAL_AWK' "\$@"
-EOF
-chmod +x "$EDGE_AWK_BIN/awk"
-
 FIND_FAIL_BIN="$TMP_DIR/find-failure-bin"
 mkdir -p "$FIND_FAIL_BIN"
 cat >"$FIND_FAIL_BIN/find" <<'EOF'
@@ -631,6 +616,51 @@ run_case search_hash_type bash -lc "./hash-cracker.sh --search ntlm"
 assert_rc_eq 0
 assert_contains "1000 | NTLM"
 
+# The layout of Hashcat 8: it lists the hash types after -hh, but not after --help.
+SEARCH_HASHCAT="$TMP_DIR/search-hashcat"
+cat >"$SEARCH_HASHCAT" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' '- [ Options ] -' '' ' -m, --hash-type | Num | Hash-type, references below | -m 1000'
+if [ "$1" = -hh ]; then
+    printf '%s\n' '- [ Hash Modes ] -' '' \
+        '      # | Name                         | Category' \
+        '  ======+==============================+==============' \
+        '     10 | NTLM twice, new type         | Raw Hash' \
+        '  99997 | NTLM of tomorrow             | Raw Hash'
+fi
+printf '%s\n' '- [ Attack Modes ] -' '' '  0 | Straight NTLM'
+EOF
+chmod +x "$SEARCH_HASHCAT"
+sed "s|^HASHCAT=.*|HASHCAT=($SEARCH_HASHCAT)|; s|^HASHTYPE=.*|HASHTYPE=99997|" "$CONFIG_PATH" >"$TMP_DIR/search.conf"
+run_case search_configured_hashcat env HASH_CRACKER_CONFIG="$TMP_DIR/search.conf" ./hash-cracker.sh --search ntlm
+assert_rc_eq 0
+if [ "$(cat "$LAST_LOG")" != $'     10 | NTLM twice, new type\n  99997 | NTLM of tomorrow' ]; then
+    fail_with_log "--search did not print the list of the configured Hashcat" "$LAST_LOG"
+fi
+run_case search_no_match env HASH_CRACKER_CONFIG="$TMP_DIR/search.conf" ./hash-cracker.sh --search 1000
+assert_rc_eq 1
+run_case hashtype_of_configured_hashcat env HASH_CRACKER_CONFIG="$TMP_DIR/search.conf" ./hash-cracker.sh --self-test
+assert_contains "HASHTYPE is known: 99997 NTLM of tomorrow"
+run_case hashtype_dry_run env HASH_CRACKER_CONFIG="$TMP_DIR/search.conf" ./hash-cracker.sh --self-test --dry-run
+assert_contains "HASHTYPE 99997 is not in the list of hash types."
+
+echo "[smoke] --search falls back to the bundled list without a usable Hashcat"
+if grep -Evq '^ {0,6}[0-9]{1,7} \| [^ ].*[^ ]$' scripts/extensions/hashtypes \
+    || [ -n "$(awk '{ print $1 }' scripts/extensions/hashtypes | sort | uniq -d)" ]; then
+    echo "[FAIL] the bundled list of hash types has an invalid or repeated entry"
+    exit 1
+fi
+run_case search_fallback ./hash-cracker.sh --search argon2
+assert_rc_eq 0
+assert_contains "$TMP_DIR/fake-hashcat gives no list of hash types. This is the bundled list."
+assert_contains "34000 | Argon2"
+mkdir -p "$TMP_DIR/path-hashcat"
+cp "$SEARCH_HASHCAT" "$TMP_DIR/path-hashcat/hashcat"
+run_case search_hashcat_in_path env HASH_CRACKER_CONFIG="$TMP_DIR/no-such.conf" PATH="$TMP_DIR/path-hashcat:/usr/bin:/bin" ./hash-cracker.sh --search ntlm
+assert_rc_eq 0
+assert_contains "99997 | NTLM of tomorrow"
+assert_not_contains "bundled list"
+
 run_case search_missing_value bash -lc "./hash-cracker.sh --search"
 assert_rc_eq 1
 assert_contains "Please provide a search value"
@@ -1009,10 +1039,6 @@ POTFILE=$TMP_DIR/hash-cracker.pot
 WORDLIST=$TMP_DIR/wordlist.txt
 WORDLIST2=$TMP_DIR/wordlist2.txt
 EOF
-run_case hashtype_display_fallback bash -lc "PATH='$EDGE_AWK_BIN:$PATH' ./hash-cracker.sh --dry-run --job 1"
-assert_rc_eq 0
-assert_contains "Hashtype: 1000 1000"
-
 cat >"$CONFIG_PATH" <<EOF
 HASHCAT=($TMP_DIR/fake-hashcat)
 DEVICE=1
@@ -3282,7 +3308,7 @@ for SELF_TEST_HASHTYPE in ntlm 99998; do
         assert_contains "HASHTYPE is not a number: ntlm"
     else
         assert_rc_eq 0
-        assert_contains "HASHTYPE 99998 is not in scripts/extensions/hashtypes."
+        assert_contains "HASHTYPE 99998 is not in the list of hash types."
         assert_contains "Self-test passed with 1 warning(s)."
     fi
 done

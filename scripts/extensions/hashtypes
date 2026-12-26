@@ -1,501 +1,856 @@
-    900 | MD4                                                        
-      0 | MD5                                                        
-    100 | SHA1                                                       
-   1300 | SHA2-224                                                   
-   1400 | SHA2-256                                                   
-  10800 | SHA2-384                                                   
-   1700 | SHA2-512                                                   
-  17300 | SHA3-224                                                   
-  17400 | SHA3-256                                                   
-  17500 | SHA3-384                                                   
-  17600 | SHA3-512                                                   
-   6000 | RIPEMD-160                                                 
-    600 | BLAKE2b-512                                                
-  31000 | BLAKE2s-256                                                
-  31100 | SM3                                                        
-  11700 | GOST R 34.11-2012 (Streebog) 256-bit, big-endian           
-  11800 | GOST R 34.11-2012 (Streebog) 512-bit, big-endian           
-   6900 | GOST R 34.11-94                                            
-   5100 | Half MD5                                                   
-  17700 | Keccak-224                                                 
-  17800 | Keccak-256                                                 
-  17900 | Keccak-384                                                 
-  18000 | Keccak-512                                                 
-   6100 | Whirlpool                                                  
-  10100 | SipHash                                                    
-     70 | md5(utf16le($pass))                                        
-    170 | sha1(utf16le($pass))                                       
-   1470 | sha256(utf16le($pass))                                     
-  10870 | sha384(utf16le($pass))                                     
-   1770 | sha512(utf16le($pass))                                     
-    610 | BLAKE2b-512($pass.$salt)                                   
-    620 | BLAKE2b-512($salt.$pass)                                   
-     10 | md5($pass.$salt)                                           
-     20 | md5($salt.$pass)                                           
-   3800 | md5($salt.$pass.$salt)                                     
-   3710 | md5($salt.md5($pass))                                      
-   4110 | md5($salt.md5($pass.$salt))                                
-   4010 | md5($salt.md5($salt.$pass))                                
-  21300 | md5($salt.sha1($salt.$pass))                               
-     40 | md5($salt.utf16le($pass))                                  
-   3730 | md5($salt1.strtoupper(md5($salt2.$pass)))                  
-   2600 | md5(md5($pass))                                            
-   3910 | md5(md5($pass).md5($salt))                                 
-   3500 | md5(md5(md5($pass)))                                       
-  31700 | md5(md5(md5($pass).$salt1).$salt2)                         
-   4400 | md5(sha1($pass))                                           
-   4410 | md5(sha1($pass).$salt)                                     
-  20900 | md5(sha1($pass).md5($pass).sha1($pass))                    
-  21200 | md5(sha1($salt).md5($pass))                                
-   4300 | md5(strtoupper(md5($pass)))                                
-     30 | md5(utf16le($pass).$salt)                                  
-    110 | sha1($pass.$salt)                                          
-    120 | sha1($salt.$pass)                                          
-   4900 | sha1($salt.$pass.$salt)                                    
-   4520 | sha1($salt.sha1($pass))                                    
-  24300 | sha1($salt.sha1($pass.$salt))                              
-    140 | sha1($salt.utf16le($pass))                                 
-  19300 | sha1($salt1.$pass.$salt2)                                  
-  14400 | sha1(CX)                                                   
-   4700 | sha1(md5($pass))                                           
-   4710 | sha1(md5($pass).$salt)                                     
-  21100 | sha1(md5($pass.$salt))                                     
-  18500 | sha1(md5(md5($pass)))                                      
-   4500 | sha1(sha1($pass))                                          
-   4510 | sha1(sha1($pass).$salt)                                    
-   5000 | sha1(sha1($salt.$pass.$salt))                              
-    130 | sha1(utf16le($pass).$salt)                                 
-   1410 | sha256($pass.$salt)                                        
-   1420 | sha256($salt.$pass)                                        
-  22300 | sha256($salt.$pass.$salt)                                  
-  20720 | sha256($salt.sha256($pass))                                
-  21420 | sha256($salt.sha256_bin($pass))                            
-   1440 | sha256($salt.utf16le($pass))                               
-  20800 | sha256(md5($pass))                                         
-  20710 | sha256(sha256($pass).$salt)                                
-  21400 | sha256(sha256_bin($pass))                                  
-   1430 | sha256(utf16le($pass).$salt)                               
-  10810 | sha384($pass.$salt)                                        
-  10820 | sha384($salt.$pass)                                        
-  10840 | sha384($salt.utf16le($pass))                               
-  10830 | sha384(utf16le($pass).$salt)                               
-   1710 | sha512($pass.$salt)                                        
-   1720 | sha512($salt.$pass)                                        
-   1740 | sha512($salt.utf16le($pass))                               
-   1730 | sha512(utf16le($pass).$salt)                               
-     50 | HMAC-MD5 (key = $pass)                                     
-     60 | HMAC-MD5 (key = $salt)                                     
-   6050 | HMAC-RIPEMD160 (key = $pass)                               
-   6060 | HMAC-RIPEMD160 (key = $salt)                               
-    150 | HMAC-SHA1 (key = $pass)                                    
-    160 | HMAC-SHA1 (key = $salt)                                    
-   1450 | HMAC-SHA256 (key = $pass)                                  
-   1460 | HMAC-SHA256 (key = $salt)                                  
-   1750 | HMAC-SHA512 (key = $pass)                                  
-   1760 | HMAC-SHA512 (key = $salt)                                  
-  11750 | HMAC-Streebog-256 (key = $pass), big-endian                
-  11760 | HMAC-Streebog-256 (key = $salt), big-endian                
-  11850 | HMAC-Streebog-512 (key = $pass), big-endian                
-  11860 | HMAC-Streebog-512 (key = $salt), big-endian                
-  28700 | Amazon AWS4-HMAC-SHA256                                    
-  11500 | CRC32                                                      
-  27900 | CRC32C                                                     
-  28000 | CRC64Jones                                                 
-  18700 | Java Object hashCode()                                     
-  25700 | MurmurHash                                                 
-  27800 | MurmurHash3                                                
-  14100 | 3DES (PT = $salt, key = $pass)                             
-  14000 | DES (PT = $salt, key = $pass)                              
-  26401 | AES-128-ECB NOKDF (PT = $salt, key = $pass)                
-  26402 | AES-192-ECB NOKDF (PT = $salt, key = $pass)                
-  26403 | AES-256-ECB NOKDF (PT = $salt, key = $pass)                
-  15400 | ChaCha20                                                   
-  14500 | Linux Kernel Crypto API (2.4)                              
-  14900 | Skip32 (PT = $salt, key = $pass)                           
-  11900 | PBKDF2-HMAC-MD5                                            
-  12000 | PBKDF2-HMAC-SHA1                                           
-  10900 | PBKDF2-HMAC-SHA256                                         
-  12100 | PBKDF2-HMAC-SHA512                                         
-   8900 | scrypt                                                     
-    400 | phpass                                                     
-  16100 | TACACS+                                                    
-  30420 | DANE RFC7929/RFC8162 SHA2-256                              
-  11400 | SIP digest authentication (MD5)                            
-   5300 | IKE-PSK MD5                                                
-   5400 | IKE-PSK SHA1                                               
-  25100 | SNMPv3 HMAC-MD5-96                                         
-  25000 | SNMPv3 HMAC-MD5-96/HMAC-SHA1-96                            
-  25200 | SNMPv3 HMAC-SHA1-96                                        
-  26700 | SNMPv3 HMAC-SHA224-128                                     
-  26800 | SNMPv3 HMAC-SHA256-192                                     
-  26900 | SNMPv3 HMAC-SHA384-256                                     
-  27300 | SNMPv3 HMAC-SHA512-384                                     
-   2500 | WPA-EAPOL-PBKDF2                                           
-   2501 | WPA-EAPOL-PMK                                              
-  22000 | WPA-PBKDF2-PMKID+EAPOL                                     
-  22001 | WPA-PMK-PMKID+EAPOL                                        
-  16800 | WPA-PMKID-PBKDF2                                           
-  16801 | WPA-PMKID-PMK                                              
-   7350 | IPMI2 RAKP HMAC-MD5                                        
-   7300 | IPMI2 RAKP HMAC-SHA1                                       
-  10200 | CRAM-MD5                                                   
-  31300 | MS SNTP                                                    
-  16500 | JWT (JSON Web Token)                                       
-  29200 | Radmin3                                                    
-  19600 | Kerberos 5, etype 17, TGS-REP                              
-  19800 | Kerberos 5, etype 17, Pre-Auth                             
-  28800 | Kerberos 5, etype 17, DB                                   
-  19700 | Kerberos 5, etype 18, TGS-REP                              
-  19900 | Kerberos 5, etype 18, Pre-Auth                             
-  28900 | Kerberos 5, etype 18, DB                                   
-   7500 | Kerberos 5, etype 23, AS-REQ Pre-Auth                      
-  13100 | Kerberos 5, etype 23, TGS-REP                              
-  18200 | Kerberos 5, etype 23, AS-REP                               
-   5500 | NetNTLMv1 / NetNTLMv1+ESS                                  
-  27000 | NetNTLMv1 / NetNTLMv1+ESS (NT)                             
-   5600 | NetNTLMv2                                                  
-  27100 | NetNTLMv2 (NT)                                             
-  29100 | Flask Session Cookie ($salt.$salt.$pass)                   
-   4800 | iSCSI CHAP authentication, MD5(CHAP)                       
-   8500 | RACF                                                       
-   6300 | AIX {smd5}                                                 
-   6700 | AIX {ssha1}                                                
-   6400 | AIX {ssha256}                                              
-   6500 | AIX {ssha512}                                              
-   3000 | LM                                                         
-  19000 | QNX /etc/shadow (MD5)                                      
-  19100 | QNX /etc/shadow (SHA256)                                   
-  19200 | QNX /etc/shadow (SHA512)                                   
-  15300 | DPAPI masterkey file v1 (context 1 and 2)                  
-  15310 | DPAPI masterkey file v1 (context 3)                        
-  15900 | DPAPI masterkey file v2 (context 1 and 2)                  
-  15910 | DPAPI masterkey file v2 (context 3)                        
-   7200 | GRUB 2                                                     
-  12800 | MS-AzureSync PBKDF2-HMAC-SHA256                            
-  12400 | BSDi Crypt, Extended DES                                   
-   1000 | NTLM                                                       
-   9900 | Radmin2                                                    
-   5800 | Samsung Android Password/PIN                               
-  28100 | Windows Hello PIN/Password                                 
-  13800 | Windows Phone 8+ PIN/password                              
-   2410 | Cisco-ASA MD5                                              
-   9200 | Cisco-IOS $8$ (PBKDF2-SHA256)                              
-   9300 | Cisco-IOS $9$ (scrypt)                                     
-   5700 | Cisco-IOS type 4 (SHA256)                                  
-   2400 | Cisco-PIX MD5                                              
-   8100 | Citrix NetScaler (SHA1)                                    
-  22200 | Citrix NetScaler (SHA512)                                  
-   1100 | Domain Cached Credentials (DCC), MS Cache                  
-   2100 | Domain Cached Credentials 2 (DCC2), MS Cache 2             
-   7000 | FortiGate (FortiOS)                                        
-  26300 | FortiGate256 (FortiOS256)                                  
-    125 | ArubaOS                                                    
-    501 | Juniper IVE                                                
-     22 | Juniper NetScreen/SSG (ScreenOS)                           
-  15100 | Juniper/NetBSD sha1crypt                                   
-  26500 | iPhone passcode (UID key + System Keybag)                  
-    122 | macOS v10.4, macOS v10.5, macOS v10.6                      
-   1722 | macOS v10.7                                                
-   7100 | macOS v10.8+ (PBKDF2-SHA512)                               
-   3200 | bcrypt $2*$, Blowfish (Unix)                               
-    500 | md5crypt, MD5 (Unix), Cisco-IOS $1$ (MD5)                  
-   1500 | descrypt, DES (Unix), Traditional DES                      
-  29000 | sha1($salt.sha1(utf16le($username).':'.utf16le($pass)))    
-   7400 | sha256crypt $5$, SHA256 (Unix)                             
-   1800 | sha512crypt $6$, SHA512 (Unix)                             
-  24600 | SQLCipher                                                  
-    131 | MSSQL (2000)                                               
-    132 | MSSQL (2005)                                               
-   1731 | MSSQL (2012, 2014)                                         
-  24100 | MongoDB ServerKey SCRAM-SHA-1                              
-  24200 | MongoDB ServerKey SCRAM-SHA-256                            
-     12 | PostgreSQL                                                 
-  11100 | PostgreSQL CRAM (MD5)                                      
-  28600 | PostgreSQL SCRAM-SHA-256                                   
-   3100 | Oracle H: Type (Oracle 7+)                                 
-    112 | Oracle S: Type (Oracle 11+)                                
-  12300 | Oracle T: Type (Oracle 12+)                                
-   7401 | MySQL $A$ (sha256crypt)                                    
-  11200 | MySQL CRAM (SHA1)                                          
-    200 | MySQL323                                                   
-    300 | MySQL4.1/MySQL5                                            
-   8000 | Sybase ASE                                                 
-   8300 | DNSSEC (NSEC3)                                             
-  25900 | KNX IP Secure - Device Authentication Code                 
-  16400 | CRAM-MD5 Dovecot                                           
-   1411 | SSHA-256(Base64), LDAP {SSHA256}                           
-   1711 | SSHA-512(Base64), LDAP {SSHA512}                           
-  24900 | Dahua Authentication MD5                                   
-  10901 | RedHat 389-DS LDAP (PBKDF2-HMAC-SHA256)                    
-  15000 | FileZilla Server >= 0.9.55                                 
-  12600 | ColdFusion 10+                                             
-   1600 | Apache $apr1$ MD5, md5apr1, MD5 (APR)                      
-    141 | Episerver 6.x < .NET 4                                     
-   1441 | Episerver 6.x >= .NET 4                                    
-   1421 | hMailServer                                                
-    101 | nsldap, SHA-1(Base64), Netscape LDAP SHA                   
-    111 | nsldaps, SSHA-1(Base64), Netscape LDAP SSHA                
-   7700 | SAP CODVN B (BCODE)                                        
-   7701 | SAP CODVN B (BCODE) from RFC_READ_TABLE                    
-   7800 | SAP CODVN F/G (PASSCODE)                                   
-   7801 | SAP CODVN F/G (PASSCODE) from RFC_READ_TABLE               
-  10300 | SAP CODVN H (PWDSALTEDHASH) iSSHA-1                        
-    133 | PeopleSoft                                                 
-  13500 | PeopleSoft PS_TOKEN                                        
-  21500 | SolarWinds Orion                                           
-  21501 | SolarWinds Orion v2                                        
-     24 | SolarWinds Serv-U                                          
-   8600 | Lotus Notes/Domino 5                                       
-   8700 | Lotus Notes/Domino 6                                       
-   9100 | Lotus Notes/Domino 8                                       
-  26200 | OpenEdge Progress Encode                                   
-  20600 | Oracle Transportation Management (SHA256)                  
-   4711 | Huawei sha1(md5($pass).$salt)                              
-  20711 | AuthMe sha256                                              
-  22400 | AES Crypt (SHA256)                                         
-  27400 | VMware VMX (PBKDF2-HMAC-SHA1 + AES-256-CBC)                
-  14600 | LUKS v1 (legacy)                                           
-  29541 | LUKS v1 RIPEMD-160 + AES                                   
-  29542 | LUKS v1 RIPEMD-160 + Serpent                               
-  29543 | LUKS v1 RIPEMD-160 + Twofish                               
-  29511 | LUKS v1 SHA-1 + AES                                        
-  29512 | LUKS v1 SHA-1 + Serpent                                    
-  29513 | LUKS v1 SHA-1 + Twofish                                    
-  29521 | LUKS v1 SHA-256 + AES                                      
-  29522 | LUKS v1 SHA-256 + Serpent                                  
-  29523 | LUKS v1 SHA-256 + Twofish                                  
-  29531 | LUKS v1 SHA-512 + AES                                      
-  29532 | LUKS v1 SHA-512 + Serpent                                  
-  29533 | LUKS v1 SHA-512 + Twofish                                  
-  13711 | VeraCrypt RIPEMD160 + XTS 512 bit (legacy)                 
-  13712 | VeraCrypt RIPEMD160 + XTS 1024 bit (legacy)                
-  13713 | VeraCrypt RIPEMD160 + XTS 1536 bit (legacy)                
-  13741 | VeraCrypt RIPEMD160 + XTS 512 bit + boot-mode (legacy)     
-  13742 | VeraCrypt RIPEMD160 + XTS 1024 bit + boot-mode (legacy)    
-  13743 | VeraCrypt RIPEMD160 + XTS 1536 bit + boot-mode (legacy)    
-  29411 | VeraCrypt RIPEMD160 + XTS 512 bit                          
-  29412 | VeraCrypt RIPEMD160 + XTS 1024 bit                         
-  29413 | VeraCrypt RIPEMD160 + XTS 1536 bit                         
-  29441 | VeraCrypt RIPEMD160 + XTS 512 bit + boot-mode              
-  29442 | VeraCrypt RIPEMD160 + XTS 1024 bit + boot-mode             
-  29443 | VeraCrypt RIPEMD160 + XTS 1536 bit + boot-mode             
-  13751 | VeraCrypt SHA256 + XTS 512 bit (legacy)                    
-  13752 | VeraCrypt SHA256 + XTS 1024 bit (legacy)                   
-  13753 | VeraCrypt SHA256 + XTS 1536 bit (legacy)                   
-  13761 | VeraCrypt SHA256 + XTS 512 bit + boot-mode (legacy)        
-  13762 | VeraCrypt SHA256 + XTS 1024 bit + boot-mode (legacy)       
-  13763 | VeraCrypt SHA256 + XTS 1536 bit + boot-mode (legacy)       
-  29451 | VeraCrypt SHA256 + XTS 512 bit                             
-  29452 | VeraCrypt SHA256 + XTS 1024 bit                            
-  29453 | VeraCrypt SHA256 + XTS 1536 bit                            
-  29461 | VeraCrypt SHA256 + XTS 512 bit + boot-mode                 
-  29462 | VeraCrypt SHA256 + XTS 1024 bit + boot-mode                
-  29463 | VeraCrypt SHA256 + XTS 1536 bit + boot-mode                
-  13721 | VeraCrypt SHA512 + XTS 512 bit (legacy)                    
-  13722 | VeraCrypt SHA512 + XTS 1024 bit (legacy)                   
-  13723 | VeraCrypt SHA512 + XTS 1536 bit (legacy)                   
-  29421 | VeraCrypt SHA512 + XTS 512 bit                             
-  29422 | VeraCrypt SHA512 + XTS 1024 bit                            
-  29423 | VeraCrypt SHA512 + XTS 1536 bit                            
-  13771 | VeraCrypt Streebog-512 + XTS 512 bit (legacy)              
-  13772 | VeraCrypt Streebog-512 + XTS 1024 bit (legacy)             
-  13773 | VeraCrypt Streebog-512 + XTS 1536 bit (legacy)             
-  13781 | VeraCrypt Streebog-512 + XTS 512 bit + boot-mode (legacy)  
-  13782 | VeraCrypt Streebog-512 + XTS 1024 bit + boot-mode (legacy) 
-  13783 | VeraCrypt Streebog-512 + XTS 1536 bit + boot-mode (legacy) 
-  29471 | VeraCrypt Streebog-512 + XTS 512 bit                       
-  29472 | VeraCrypt Streebog-512 + XTS 1024 bit                      
-  29473 | VeraCrypt Streebog-512 + XTS 1536 bit                      
-  29481 | VeraCrypt Streebog-512 + XTS 512 bit + boot-mode           
-  29482 | VeraCrypt Streebog-512 + XTS 1024 bit + boot-mode          
-  29483 | VeraCrypt Streebog-512 + XTS 1536 bit + boot-mode          
-  13731 | VeraCrypt Whirlpool + XTS 512 bit (legacy)                 
-  13732 | VeraCrypt Whirlpool + XTS 1024 bit (legacy)                
-  13733 | VeraCrypt Whirlpool + XTS 1536 bit (legacy)                
-  29431 | VeraCrypt Whirlpool + XTS 512 bit                          
-  29432 | VeraCrypt Whirlpool + XTS 1024 bit                         
-  29433 | VeraCrypt Whirlpool + XTS 1536 bit                         
-  23900 | BestCrypt v3 Volume Encryption                             
-  16700 | FileVault 2                                                
-  27500 | VirtualBox (PBKDF2-HMAC-SHA256 & AES-128-XTS)              
-  27600 | VirtualBox (PBKDF2-HMAC-SHA256 & AES-256-XTS)              
-  20011 | DiskCryptor SHA512 + XTS 512 bit                           
-  20012 | DiskCryptor SHA512 + XTS 1024 bit                          
-  20013 | DiskCryptor SHA512 + XTS 1536 bit                          
-  22100 | BitLocker                                                  
-  12900 | Android FDE (Samsung DEK)                                  
-   8800 | Android FDE <= 4.3                                         
-  18300 | Apple File System (APFS)                                   
-   6211 | TrueCrypt RIPEMD160 + XTS 512 bit (legacy)                 
-   6212 | TrueCrypt RIPEMD160 + XTS 1024 bit (legacy)                
-   6213 | TrueCrypt RIPEMD160 + XTS 1536 bit (legacy)                
-   6241 | TrueCrypt RIPEMD160 + XTS 512 bit + boot-mode (legacy)     
-   6242 | TrueCrypt RIPEMD160 + XTS 1024 bit + boot-mode (legacy)    
-   6243 | TrueCrypt RIPEMD160 + XTS 1536 bit + boot-mode (legacy)    
-  29311 | TrueCrypt RIPEMD160 + XTS 512 bit                          
-  29312 | TrueCrypt RIPEMD160 + XTS 1024 bit                         
-  29313 | TrueCrypt RIPEMD160 + XTS 1536 bit                         
-  29341 | TrueCrypt RIPEMD160 + XTS 512 bit + boot-mode              
-  29342 | TrueCrypt RIPEMD160 + XTS 1024 bit + boot-mode             
-  29343 | TrueCrypt RIPEMD160 + XTS 1536 bit + boot-mode             
-   6221 | TrueCrypt SHA512 + XTS 512 bit (legacy)                    
-   6222 | TrueCrypt SHA512 + XTS 1024 bit (legacy)                   
-   6223 | TrueCrypt SHA512 + XTS 1536 bit (legacy)                   
-  29321 | TrueCrypt SHA512 + XTS 512 bit                             
-  29322 | TrueCrypt SHA512 + XTS 1024 bit                            
-  29323 | TrueCrypt SHA512 + XTS 1536 bit                            
-   6231 | TrueCrypt Whirlpool + XTS 512 bit (legacy)                 
-   6232 | TrueCrypt Whirlpool + XTS 1024 bit (legacy)                
-   6233 | TrueCrypt Whirlpool + XTS 1536 bit (legacy)                
-  29331 | TrueCrypt Whirlpool + XTS 512 bit                          
-  29332 | TrueCrypt Whirlpool + XTS 1024 bit                         
-  29333 | TrueCrypt Whirlpool + XTS 1536 bit                         
-  12200 | eCryptfs                                                   
-  10400 | PDF 1.1 - 1.3 (Acrobat 2 - 4)                              
-  10410 | PDF 1.1 - 1.3 (Acrobat 2 - 4), collider #1                 
-  10420 | PDF 1.1 - 1.3 (Acrobat 2 - 4), collider #2                 
-  10500 | PDF 1.4 - 1.6 (Acrobat 5 - 8)                              
-  25400 | PDF 1.4 - 1.6 (Acrobat 5 - 8) - user and owner pass        
-  10600 | PDF 1.7 Level 3 (Acrobat 9)                                
-  10700 | PDF 1.7 Level 8 (Acrobat 10 - 11)                          
-   9400 | MS Office 2007                                             
-   9500 | MS Office 2010                                             
-   9600 | MS Office 2013                                             
-  25300 | MS Office 2016 - SheetProtection                           
-   9700 | MS Office <= 2003 $0/$1, MD5 + RC4                         
-   9710 | MS Office <= 2003 $0/$1, MD5 + RC4, collider #1            
-   9720 | MS Office <= 2003 $0/$1, MD5 + RC4, collider #2            
-   9810 | MS Office <= 2003 $3, SHA1 + RC4, collider #1              
-   9820 | MS Office <= 2003 $3, SHA1 + RC4, collider #2              
-   9800 | MS Office <= 2003 $3/$4, SHA1 + RC4                        
-  18400 | Open Document Format (ODF) 1.2 (SHA-256, AES)              
-  18600 | Open Document Format (ODF) 1.1 (SHA-1, Blowfish)           
-  16200 | Apple Secure Notes                                         
-  23300 | Apple iWork                                                
-   6600 | 1Password, agilekeychain                                   
-   8200 | 1Password, cloudkeychain                                   
-   9000 | Password Safe v2                                           
-   5200 | Password Safe v3                                           
-   6800 | LastPass + LastPass sniffed                                
-  13400 | KeePass 1 (AES/Twofish) and KeePass 2 (AES)                
-  29700 | KeePass 1 (AES/Twofish) and KeePass 2 (AES) - keyfile only mode 
-  23400 | Bitwarden                                                  
-  16900 | Ansible Vault                                              
-  26000 | Mozilla key3.db                                            
-  26100 | Mozilla key4.db                                            
-  23100 | Apple Keychain                                             
-  11600 | 7-Zip                                                      
-  12500 | RAR3-hp                                                    
-  23800 | RAR3-p (Compressed)                                        
-  23700 | RAR3-p (Uncompressed)                                      
-  13000 | RAR5                                                       
-  17220 | PKZIP (Compressed Multi-File)                              
-  17200 | PKZIP (Compressed)                                         
-  17225 | PKZIP (Mixed Multi-File)                                   
-  17230 | PKZIP (Mixed Multi-File Checksum-Only)                     
-  17210 | PKZIP (Uncompressed)                                       
-  20500 | PKZIP Master Key                                           
-  20510 | PKZIP Master Key (6 byte optimization)                     
-  23001 | SecureZIP AES-128                                          
-  23002 | SecureZIP AES-192                                          
-  23003 | SecureZIP AES-256                                          
-  31200 | Veeam VBK                                                  
-  13600 | WinZip                                                     
-  18900 | Android Backup                                             
-  24700 | Stuffit5                                                   
-  13200 | AxCrypt 1                                                  
-  13300 | AxCrypt 1 in-memory SHA1                                   
-  23500 | AxCrypt 2 AES-128                                          
-  23600 | AxCrypt 2 AES-256                                          
-  14700 | iTunes backup < 10.0                                       
-  14800 | iTunes backup >= 10.0                                      
-   8400 | WBB3 (Woltlab Burning Board)                               
-   2612 | PHPS                                                       
-    121 | SMF (Simple Machines Forum) > v1.1                         
-   3711 | MediaWiki B type                                           
-   4521 | Redmine                                                    
-  24800 | Umbraco HMAC-SHA1                                          
-     11 | Joomla < 2.5.18                                            
-  13900 | OpenCart                                                   
-  11000 | PrestaShop                                                 
-  16000 | Tripcode                                                   
-   7900 | Drupal7                                                    
-   4522 | PunBB                                                      
-   2811 | MyBB 1.2+, IPB2+ (Invision Power Board)                    
-   2611 | vBulletin < v3.8.5                                         
-   2711 | vBulletin >= v3.8.5                                        
-  25600 | bcrypt(md5($pass)) / bcryptmd5                             
-  25800 | bcrypt(sha1($pass)) / bcryptsha1                           
-  30600 | bcrypt(sha256($pass)) / bcryptsha256                       
-  28400 | bcrypt(sha512($pass)) / bcryptsha512                       
-  30500 | md5(md5($salt).md5(md5($pass)))                            
-     21 | osCommerce, xt:Commerce                                    
-  18100 | TOTP (HMAC-SHA1)                                           
-   2000 | STDOUT                                                     
-  99999 | Plaintext                                                  
-  21600 | Web2py pbkdf2-sha512                                       
-  10000 | Django (PBKDF2-SHA256)                                     
-    124 | Django (SHA-1)                                             
-  12001 | Atlassian (PBKDF2-HMAC-SHA1)                               
-  19500 | Ruby on Rails Restful-Authentication                       
-  27200 | Ruby on Rails Restful Auth (one round, no sitekey)         
-  30000 | Python Werkzeug MD5 (HMAC-MD5 (key = $salt))               
-  30120 | Python Werkzeug SHA256 (HMAC-SHA256 (key = $salt))         
-  20200 | Python passlib pbkdf2-sha512                               
-  20300 | Python passlib pbkdf2-sha256                               
-  20400 | Python passlib pbkdf2-sha1                                 
-  24410 | PKCS#8 Private Keys (PBKDF2-HMAC-SHA1 + 3DES/AES)          
-  24420 | PKCS#8 Private Keys (PBKDF2-HMAC-SHA256 + 3DES/AES)        
-  15500 | JKS Java Key Store Private Keys (SHA1)                     
-  17010 | GPG (AES-128/AES-256 (SHA-1($pass)))                       
-  17020 | GPG (AES-128/AES-256 (SHA-512($pass)))                     
-  17030 | GPG (AES-128/AES-256 (SHA-256($pass)))                     
-  22911 | RSA/DSA/EC/OpenSSH Private Keys ($0$)                      
-  22921 | RSA/DSA/EC/OpenSSH Private Keys ($6$)                      
-  22931 | RSA/DSA/EC/OpenSSH Private Keys ($1, $3$)                  
-  22941 | RSA/DSA/EC/OpenSSH Private Keys ($4$)                      
-  22951 | RSA/DSA/EC/OpenSSH Private Keys ($5$)                      
-  23200 | XMPP SCRAM PBKDF2-SHA1                                     
-  28300 | Teamspeak 3 (channel hash)                                 
-  22600 | Telegram Desktop < v2.1.14 (PBKDF2-HMAC-SHA1)              
-  24500 | Telegram Desktop >= v2.1.14 (PBKDF2-HMAC-SHA512)           
-  22301 | Telegram Mobile App Passcode (SHA256)                      
-     23 | Skype                                                      
-  30700 | Anope IRC Services (enc_sha256)                            
-  29600 | Terra Station Wallet (AES256-CBC(PBKDF2($pass)))           
-  26600 | MetaMask Wallet (needs all data, checks AES-GCM tag)       
-  26610 | MetaMask Wallet (short hash, plaintext check)              
-  29800 | Bisq .wallet (scrypt)                                      
-  21000 | BitShares v0.x - sha512(sha512_bin(pass))                  
-  28501 | Bitcoin WIF private key (P2PKH), compressed                
-  28502 | Bitcoin WIF private key (P2PKH), uncompressed              
-  28503 | Bitcoin WIF private key (P2WPKH, Bech32), compressed       
-  28504 | Bitcoin WIF private key (P2WPKH, Bech32), uncompressed     
-  28505 | Bitcoin WIF private key (P2SH(P2WPKH)), compressed         
-  28506 | Bitcoin WIF private key (P2SH(P2WPKH)), uncompressed       
-  30901 | Bitcoin raw private key (P2PKH), compressed                
-  30902 | Bitcoin raw private key (P2PKH), uncompressed              
-  30903 | Bitcoin raw private key (P2WPKH, Bech32), compressed       
-  30904 | Bitcoin raw private key (P2WPKH, Bech32), uncompressed     
-  30905 | Bitcoin raw private key (P2SH(P2WPKH)), compressed         
-  30906 | Bitcoin raw private key (P2SH(P2WPKH)), uncompressed       
-  11300 | Bitcoin/Litecoin wallet.dat                                
-  16600 | Electrum Wallet (Salt-Type 1-3)                            
-  21700 | Electrum Wallet (Salt-Type 4)                              
-  21800 | Electrum Wallet (Salt-Type 5)                              
-  12700 | Blockchain, My Wallet                                      
-  15200 | Blockchain, My Wallet, V2                                  
-  18800 | Blockchain, My Wallet, Second Password (SHA256)            
-  25500 | Stargazer Stellar Wallet XLM                               
-  16300 | Ethereum Pre-Sale Wallet, PBKDF2-HMAC-SHA256               
-  15600 | Ethereum Wallet, PBKDF2-HMAC-SHA256                        
-  15700 | Ethereum Wallet, SCRYPT                                    
-  22500 | MultiBit Classic .key (MD5)                                
-  27700 | MultiBit Classic .wallet (scrypt)                          
-  22700 | MultiBit HD (scrypt)                                       
-  28200 | Exodus Desktop Wallet (scrypt)                             
-  29910 | ENCsecurity Datavault (PBKDF2/no keychain)                 
-  29920 | ENCsecurity Datavault (PBKDF2/keychain)                    
-  29930 | ENCsecurity Datavault (MD5/no keychain)                    
-  29940 | ENCsecurity Datavault (MD5/keychain)                       
-  31400 | SecureCRT MasterPassphrase v2                              
+  40100 | PANAMA
+  40165 | HAS-160
+  40102 | HAVAL-128 (3 passes)
+  40103 | HAVAL-128 (4 passes)
+  40104 | HAVAL-128 (5 passes)
+  40105 | HAVAL-160 (3 passes)
+  40106 | HAVAL-160 (4 passes)
+  40107 | HAVAL-160 (5 passes)
+  40108 | HAVAL-192 (3 passes)
+  40109 | HAVAL-192 (4 passes)
+  40110 | HAVAL-192 (5 passes)
+  40111 | HAVAL-224 (3 passes)
+  40112 | HAVAL-224 (4 passes)
+  40113 | HAVAL-224 (5 passes)
+  40114 | HAVAL-256 (3 passes)
+  40115 | HAVAL-256 (4 passes)
+  40116 | HAVAL-256 (5 passes)
+  40129 | ECHO-224
+  40130 | ECHO-256
+  40131 | ECHO-384
+  40132 | ECHO-512
+  40084 | MD2
+    900 | MD4
+      0 | MD5
+  34600 | MD6 (256)
+  40168 | MD6-128
+  40170 | MD6-512
+  40101 | MDC-2
+  40166 | EDON-R-256
+  40167 | EDON-R-512
+  40145 | JH-224
+  40146 | JH-256
+  40147 | JH-384
+  40148 | JH-512
+  40085 | SHA-0
+    100 | SHA1
+   1300 | SHA2-224
+   1400 | SHA2-256
+  10800 | SHA2-384
+   1700 | SHA2-512
+  17300 | SHA3-224
+  17400 | SHA3-256
+  17500 | SHA3-384
+  17600 | SHA3-512
+  40157 | SHAvite-3-224
+  40158 | SHAvite-3-256
+  40159 | SHAvite-3-384
+  40160 | SHAvite-3-512
+  40161 | SIMD-224
+  40162 | SIMD-256
+  40163 | SIMD-384
+  40164 | SIMD-512
+  40173 | RIPEMD (original)
+  40086 | RIPEMD-128
+   6000 | RIPEMD-160
+  40087 | RIPEMD-256
+  33600 | RIPEMD-320
+  40117 | BLAKE-224
+  40118 | BLAKE-256
+  40119 | BLAKE-384
+  40120 | BLAKE-512
+  34800 | BLAKE2b-256
+    600 | BLAKE2b-512
+  31000 | BLAKE2s-256
+  40121 | BMW-224
+  40122 | BMW-256
+  40123 | BMW-384
+  40124 | BMW-512
+  11700 | GOST R 34.11-2012 (Streebog) 256-bit, big-endian
+  11800 | GOST R 34.11-2012 (Streebog) 512-bit, big-endian
+   6900 | GOST R 34.11-94
+  40088 | GOST R 34.11-94 (CryptoPro)
+  40093 | TTH (Tiger Tree Hash, single leaf)
+  40171 | RadioGatun[32] (first 128 bits)
+  40172 | RadioGatun[64]
+   5100 | Half MD5
+  40141 | Hamsi-224
+  40142 | Hamsi-256
+  40143 | Hamsi-384
+  40144 | Hamsi-512
+  17700 | Keccak-224
+  17800 | Keccak-256
+  17900 | Keccak-384
+  18000 | Keccak-512
+  40153 | Shabal-224
+  40154 | Shabal-256
+  40155 | Shabal-384
+  40156 | Shabal-512
+  31100 | ShangMi 3 (SM3)
+   6100 | Whirlpool
+  40174 | Whirlpool-0
+  40175 | Whirlpool-T
+  40089 | Tiger
+  40090 | Tiger-128
+  40091 | Tiger-160
+  40176 | Tiger-192,4
+  40092 | Tiger2
+  40096 | Skein-512-224
+  40097 | Skein-512-256
+  40098 | Skein-512-384
+  40099 | Skein-512-512
+  40094 | Snefru-128
+  40095 | Snefru-256
+  40137 | Groestl-224
+  40138 | Groestl-256
+  40139 | Groestl-384
+  40140 | Groestl-512
+  40125 | CubeHash-224
+  40126 | CubeHash-256
+  40127 | CubeHash-384
+  40128 | CubeHash-512
+  40149 | Luffa-224
+  40150 | Luffa-256
+  40151 | Luffa-384
+  40152 | Luffa-512
+  40133 | Fugue-224
+  40134 | Fugue-256
+  40135 | Fugue-384
+  40136 | Fugue-512
+     70 | md5(utf16le($pass))
+    170 | sha1(utf16le($pass))
+  40077 | sha224(sha1($pass))
+  40076 | sha224(sha224($pass))
+   1470 | sha256(utf16le($pass))
+  10870 | sha384(utf16le($pass))
+   1770 | sha512(utf16le($pass))
+  34810 | BLAKE2b-256($pass.$salt)
+  34820 | BLAKE2b-256($salt.$pass)
+    610 | BLAKE2b-512($pass.$salt)
+    620 | BLAKE2b-512($salt.$pass)
+  40004 | UUID v3 (RFC 4122 name-based, MD5)
+  40005 | UUID v5 (RFC 4122 name-based, SHA-1)
+     10 | md5($pass.$salt)
+     20 | md5($salt.$pass)
+   3800 | md5($salt.$pass.$salt)
+   3710 | md5($salt.md5($pass))
+  40071 | md5($salt.md5($pass).$salt)
+   4110 | md5($salt.md5($pass.$salt))
+   4010 | md5($salt.md5($salt.$pass))
+  40048 | md5($salt.sha1($salt.$pass))
+     40 | md5($salt.utf16le($pass))
+  33000 | md5($salt1.$pass.$salt2)
+  21310 | md5($salt1.sha1($salt2.$pass))
+   3730 | md5($salt1.strtoupper(md5($salt2.$pass)))
+   2600 | md5(md5($pass))
+   3910 | md5(md5($pass).md5($salt))
+   2630 | md5(md5($pass.$salt))
+  30500 | md5(md5($salt).md5(md5($pass)))
+   3500 | md5(md5(md5($pass)))
+   3610 | md5(md5(md5($pass)).$salt)
+  31700 | md5(md5(md5($pass).$salt1).$salt2)
+  21900 | md5(md5(md5($pass.$salt1)).$salt2)
+   4400 | md5(sha1($pass))
+   4410 | md5(sha1($pass).$salt)
+  20900 | md5(sha1($pass).md5($pass).sha1($pass))
+   4420 | md5(sha1($pass.$salt))
+  21200 | md5(sha1($salt).md5($pass))
+   4430 | md5(sha1($salt.$pass))
+  32800 | md5(sha1(md5($pass)))
+   4300 | md5(strtoupper(md5($pass)))
+     30 | md5(utf16le($pass).$salt)
+    110 | sha1($pass.$salt)
+    120 | sha1($salt.$pass)
+   4900 | sha1($salt.$pass.$salt)
+   4520 | sha1($salt.sha1($pass))
+  24300 | sha1($salt.sha1($pass.$salt))
+  29000 | sha1($salt.sha1(utf16le($username).':'.utf16le($pass)))
+    140 | sha1($salt.utf16le($pass))
+  19300 | sha1($salt1.$pass.$salt2)
+  14400 | sha1(CX)
+   4700 | sha1(md5($pass))
+   4710 | sha1(md5($pass).$salt)
+  21100 | sha1(md5($pass.$salt))
+  40039 | sha1(md5(md5($pass)))
+   4500 | sha1(sha1($pass))
+   4510 | sha1(sha1($pass).$salt)
+   5000 | sha1(sha1($salt.$pass.$salt))
+    130 | sha1(utf16le($pass).$salt)
+  40009 | sha224($pass.$salt)
+  40010 | sha224($salt.$pass)
+   1410 | sha256($pass.$salt)
+   1420 | sha256($salt.$pass)
+  22300 | sha256($salt.$pass.$salt)
+  40046 | sha256($salt.sha256($pass))
+  40049 | sha256($salt.sha256_bin($pass))
+   1440 | sha256($salt.utf16le($pass))
+  20800 | sha256(md5($pass))
+  20710 | sha256(sha256($pass).$salt)
+  40047 | sha256(sha256($pass.$salt))
+  21400 | sha256(sha256_bin($pass))
+   1430 | sha256(utf16le($pass).$salt)
+  10810 | sha384($pass.$salt)
+  10820 | sha384($salt.$pass)
+  10840 | sha384($salt.utf16le($pass))
+  10830 | sha384(utf16le($pass).$salt)
+   1710 | sha512($pass.$salt)
+   1720 | sha512($salt.$pass)
+   1740 | sha512($salt.utf16le($pass))
+  40067 | sha512(sha512($pass).$salt)
+  40068 | sha512(sha512_bin($pass).$salt)
+   1730 | sha512(utf16le($pass).$salt)
+  40072 | HMAC-BLAKE2S (key = $pass)
+     50 | HMAC-MD5 (key = $pass)
+     60 | HMAC-MD5 (key = $salt)
+  40013 | HMAC-RIPEMD160 (key = $pass)
+  40014 | HMAC-RIPEMD160 (key = $salt)
+  40073 | HMAC-RIPEMD320 (key = $pass)
+  40074 | HMAC-RIPEMD320 (key = $salt)
+    150 | HMAC-SHA1 (key = $pass)
+    160 | HMAC-SHA1 (key = $salt)
+   1450 | HMAC-SHA256 (key = $pass)
+   1460 | HMAC-SHA256 (key = $salt)
+   1750 | HMAC-SHA512 (key = $pass)
+   1760 | HMAC-SHA512 (key = $salt)
+  40027 | HMAC-Streebog-256 (key = $pass), big-endian
+  40028 | HMAC-Streebog-256 (key = $salt), big-endian
+  40029 | HMAC-Streebog-512 (key = $pass), big-endian
+  40030 | HMAC-Streebog-512 (key = $salt), big-endian
+  40083 | Fernet (key = SHA256($pass))
+  10100 | SipHash
+  11500 | CRC32
+  27900 | CRC32C
+  28000 | CRC64Jones
+  18700 | Java Object hashCode()
+  44400 | Jenkins lookup8
+  25700 | MurmurHash
+  27800 | MurmurHash3
+  34200 | MurmurHash64A
+  34201 | MurmurHash64A (zero seed)
+  34211 | MurmurHash64A truncated (zero seed)
+  39600 | xxHash32
+  39500 | xxHash64
+  33502 | RC4 104-bit DropN
+  33500 | RC4 40-bit DropN
+  33501 | RC4 72-bit DropN
+  14300 | 3DES (2 key, PT = $salt, key = $pass)
+  14100 | 3DES (PT = $salt, key = $pass)
+  14000 | DES (PT = $salt, key = $pass)
+  26401 | AES-128-ECB NOKDF (PT = $salt, key = $pass)
+  26402 | AES-192-ECB NOKDF (PT = $salt, key = $pass)
+  26403 | AES-256-ECB NOKDF (PT = $salt, key = $pass)
+  35900 | Hashids (salt search)
+  15400 | ChaCha20
+  14500 | Linux Kernel Crypto API (2.4)
+  14900 | Skip32 (PT = $salt, key = $pass)
+  40070 | PBKDF1-SHA1
+  40031 | PBKDF2-HMAC-MD5
+  40032 | PBKDF2-HMAC-SHA1
+  40024 | PBKDF2-HMAC-SHA256
+  40034 | PBKDF2-HMAC-SHA512
+  36600 | PBKDF2-HMAC-SHA512(utf16le($pass))
+  34000 | Argon2
+  70000 | Argon2id [Bridged: reference implementation + tunings]
+   8900 | scrypt
+  70100 | scrypt [Bridged: Scrypt-Jane SMix]
+  70200 | scrypt [Bridged: Scrypt-Yescrypt]
+  30601 | bcrypt(HMAC-SHA256($pass))
+  25600 | bcrypt(md5($pass))
+  25800 | bcrypt(sha1($pass))
+  30600 | bcrypt(sha256($pass))
+  28400 | bcrypt(sha512($pass))
+  36100 | yescrypt
+    400 | phpass
+  40079 | phpass(md5($pass))
+  36200 | gost-yescrypt
+   4000 | Hash Recipe, see --hash-recipe
+  73000 | Generic Hash [Bridged: Python]
+  74000 | Generic Hash [Bridged: Rust]
+  16100 | TACACS+
+  30420 | DANE RFC7929/RFC8162 SHA2-256
+  37600 | SASL DIGEST-MD5
+  11400 | SIP digest authentication (MD5)
+   5300 | IKE-PSK MD5
+   5400 | IKE-PSK SHA1
+  38100 | IKE-PSK SHA256
+  25100 | SNMPv3 HMAC-MD5-96
+  25000 | SNMPv3 HMAC-MD5-96/HMAC-SHA1-96
+  25200 | SNMPv3 HMAC-SHA1-96
+  26700 | SNMPv3 HMAC-SHA224-128
+  26800 | SNMPv3 HMAC-SHA256-192
+  26900 | SNMPv3 HMAC-SHA384-256
+  27300 | SNMPv3 HMAC-SHA512-384
+   8300 | DNSSEC (NSEC3)
+  25900 | KNX IP Secure - Device Authentication Code
+  37601 | POP3 APOP
+   2500 | WPA-EAPOL-PBKDF2
+   2501 | WPA-EAPOL-PMK
+  22000 | WPA-PBKDF2-PMKID+EAPOL
+  22001 | WPA-PMK-PMKID+EAPOL
+  16800 | WPA-PMKID-PBKDF2
+  16801 | WPA-PMKID-PMK
+   7350 | IPMI2 RAKP HMAC-MD5
+   7300 | IPMI2 RAKP HMAC-SHA1
+  10200 | CRAM-MD5
+  31300 | MS SNTP
+  40001 | OSPFv2/RIPv2 MD5 authentication
+  16500 | JWT (JSON Web Token)
+  39100 | Kerberos 5, etype 1, TGS-REP
+  39200 | Kerberos 5, etype 1, AS-REP
+  39300 | Kerberos 5, etype 1, AS-REQ Pre-Auth
+  38400 | Kerberos 5, etype 1/2/3, DB
+  19600 | Kerberos 5, etype 17, TGS-REP
+  19800 | Kerberos 5, etype 17, AS-REQ Pre-Auth
+  28800 | Kerberos 5, etype 17, DB
+  32100 | Kerberos 5, etype 17, AS-REP
+  19700 | Kerberos 5, etype 18, TGS-REP
+  19900 | Kerberos 5, etype 18, AS-REQ Pre-Auth
+  28900 | Kerberos 5, etype 18, DB
+  32200 | Kerberos 5, etype 18, AS-REP
+   7500 | Kerberos 5, etype 23, AS-REQ Pre-Auth
+  13100 | Kerberos 5, etype 23, TGS-REP
+  18200 | Kerberos 5, etype 23, AS-REP
+  35300 | Kerberos 5, etype 23, TGS-REP (NT)
+  35400 | Kerberos 5, etype 23, AS-REP (NT)
+  39400 | Kerberos 5, etype 23, AS-REQ Pre-Auth (NT)
+  38500 | Kerberos 5, etype 3, TGS-REP
+  38600 | Kerberos 5, etype 3, AS-REP
+  39000 | Kerberos 5, etype 3, AS-REQ Pre-Auth
+   5500 | NetNTLMv1 / NetNTLMv1+ESS
+  27000 | NetNTLMv1 / NetNTLMv1+ESS (NT)
+   5600 | NetNTLMv2
+  27100 | NetNTLMv2 (NT)
+  38000 | Mikrotik RouterOS EC-SRP5 (Curve25519)
+  28700 | Amazon AWS Signature Version 4
+   4800 | iSCSI CHAP authentication, MD5(CHAP)
+  16400 | CRAM-MD5 Dovecot
+   1411 | SSHA-256(Base64), LDAP {SSHA256}
+   1711 | SSHA-512(Base64), LDAP {SSHA512}
+   9900 | Radmin2
+  29200 | Radmin3
+  24900 | Dahua Authentication MD5
+  40025 | RedHat 389-DS LDAP (PBKDF2-HMAC-SHA256)
+  24901 | Besder Authentication MD5
+  15000 | FileZilla Server >= 0.9.55
+     24 | SolarWinds Serv-U
+  12600 | ColdFusion 10+
+   1600 | Apache $apr1$ MD5, md5apr1, MD5 (APR)
+   1421 | hMailServer
+  33400 | mega.nz password-protected link (PBKDF2-HMAC-SHA512)
+    101 | nsldap, SHA-1(Base64), Netscape LDAP SHA
+    111 | nsldaps, SSHA-1(Base64), Netscape LDAP SSHA
+    131 | MSSQL (2000)
+    132 | MSSQL (2005, 2008)
+   1731 | MSSQL (2012-2022)
+  36601 | MSSQL (2025)
+  24100 | MongoDB ServerKey SCRAM-SHA-1
+  40053 | MongoDB ServerKey SCRAM-SHA-256
+     12 | PostgreSQL
+  11100 | PostgreSQL CRAM (MD5)
+  40055 | PostgreSQL SCRAM-SHA-256
+  26200 | OpenEdge Progress Encode
+   3100 | Oracle H: Type (Oracle 7+)
+    112 | Oracle S: Type (Oracle 11+)
+  40036 | Oracle T: Type (Oracle 12+)
+  40008 | Oracle o5logon (AUTH_SESSKEY padding check)
+   7401 | MySQL $A$ (sha256crypt)
+  11200 | MySQL CRAM (SHA1)
+  40006 | MySQL caching_sha2_password challenge-response (fast auth)
+    200 | MySQL323
+    300 | MySQL4.1/MySQL5
+   8000 | Sybase ASE
+   8500 | RACF
+  37400 | RACF DES Passphrase
+  14200 | RACF KDFAES
+  37500 | RACF KDFAES Passphrase
+   3300 | MD5(Sun), SunMD5
+   6300 | AIX {smd5}
+  40017 | AIX {ssha1}
+  40015 | AIX {ssha256}
+  40016 | AIX {ssha512}
+   3000 | LM
+  19000 | QNX /etc/shadow (MD5)
+  19100 | QNX /etc/shadow (SHA256)
+  19200 | QNX /etc/shadow (SHA512)
+  40041 | QNX 7 /etc/shadow (SHA512)
+  15300 | DPAPI masterkey file v1 (context 1 and 2)
+  15310 | DPAPI masterkey file v1 (context 3)
+  15900 | DPAPI masterkey file v2 (context 1 and 2)
+  15910 | DPAPI masterkey file v2 (context 3)
+  40019 | GRUB 2
+  40037 | MS-AzureSync PBKDF2-HMAC-SHA256
+   8501 | AS/400 DES
+  35200 | AS/400 SSHA1
+  12400 | BSDi Crypt, Extended DES
+   1000 | NTLM
+   5800 | Samsung Android Password/PIN
+  33700 | Microsoft Online Account (PBKDF2-HMAC-SHA256 + AES256)
+  28100 | Windows Hello PIN/Password
+  13800 | Windows Phone 8+ PIN/password
+   2410 | Cisco-ASA MD5
+  38200 | Cisco-IOS $14$ (MD5 (Type 5) + scrypt, Convoluted)
+  40021 | Cisco-IOS $8$ (PBKDF2-SHA256)
+   9300 | Cisco-IOS $9$ (scrypt)
+   5700 | Cisco-IOS type 4 (SHA256)
+  40012 | Cisco-ISE Hashed Password (SHA256)
+   2400 | Cisco-PIX MD5
+  40075 | Citrix NetScaler (PBKDF2-HMAC-SHA256)
+   8100 | Citrix NetScaler (SHA1)
+  22200 | Citrix NetScaler (SHA512)
+   1100 | Domain Cached Credentials (DCC), MS Cache
+   2100 | Domain Cached Credentials 2 (DCC2), MS Cache 2
+  31500 | Domain Cached Credentials (DCC), MS Cache (NT)
+  31600 | Domain Cached Credentials 2 (DCC2), MS Cache 2, (NT)
+   7000 | FortiGate (FortiOS)
+  40054 | FortiGate256 (FortiOS256)
+    125 | ArubaOS
+  40002 | Huawei / H3C / HPE Comware $h$6$
+   4711 | Huawei sha1(md5($pass).$salt)
+    501 | Juniper IVE
+     22 | Juniper NetScreen/SSG (ScreenOS)
+  40038 | Juniper/NetBSD sha1crypt
+  26500 | iPhone passcode (UID key + System Keybag)
+    122 | macOS v10.4, macOS v10.5, macOS v10.6
+   1722 | macOS v10.7
+  40018 | macOS v10.8+ (PBKDF2-SHA512)
+   3200 | bcrypt $2*$, Blowfish (Unix)
+  75000 | bcrypt $2*$, Blowfish (Unix) [Bridged: FPGA]
+  79000 | bcrypt $2*$, Blowfish (Unix) [Bridged: FPGA fleet sim]
+  36300 | scryptcrypt, scrypt (Unix)
+    500 | md5crypt, MD5 (Unix), Cisco-IOS $1$ (MD5)
+   1500 | descrypt, DES (Unix), Traditional DES
+   7400 | sha256crypt $5$, SHA256 (Unix)
+   1800 | sha512crypt $6$, SHA512 (Unix)
+  35100 | sm3crypt $sm3$, SM3 (Unix)
+  35600 | gost12512crypt [$gost12512hash$] (Unix)
+   7700 | SAP CODVN B (BCODE)
+   7701 | SAP CODVN B (BCODE) from RFC_READ_TABLE
+   7800 | SAP CODVN F/G (PASSCODE)
+   7801 | SAP CODVN F/G (PASSCODE) from RFC_READ_TABLE
+  40023 | SAP CODVN H (PWDSALTEDHASH) iSSHA-1
+  40078 | SAP CODVN H (PWDSALTEDHASH) isSHA512
+  40081 | SAP CODVN H (PWDSALTEDHASH) iSSHA-256
+  40082 | SAP CODVN H (PWDSALTEDHASH) iSSHA-384
+  20712 | RSA Security Analytics / NetWitness (sha256)
+  40061 | Adobe AEM (SSPR, SHA-256 with Salt)
+  40063 | Adobe AEM (SSPR, SHA-512 with Salt)
+    133 | PeopleSoft
+  13500 | PeopleSoft PS_TOKEN
+  40057 | NetIQ SSPR (MD5)
+  40064 | NetIQ SSPR (PBKDF2WithHmacSHA1)
+  40065 | NetIQ SSPR (PBKDF2WithHmacSHA256)
+  40066 | NetIQ SSPR (PBKDF2WithHmacSHA512)
+  40059 | NetIQ SSPR (SHA-1 with Salt)
+  40060 | NetIQ SSPR (SHA-256 with Salt)
+  40062 | NetIQ SSPR (SHA-512 with Salt)
+  40058 | NetIQ SSPR (SHA1)
+  21500 | SolarWinds Orion
+  21501 | SolarWinds Orion v2
+   8600 | Lotus Notes/Domino 5
+   8700 | Lotus Notes/Domino 6
+   9100 | Lotus Notes/Domino 8
+  40045 | Oracle Transportation Management (SHA256)
+  40033 | Atlassian (PBKDF2-HMAC-SHA1)
+  20711 | AuthMe sha256
+  40050 | Web2py pbkdf2-sha512
+  16501 | Perl Mojolicious session cookie (HMAC-SHA256, >= v9.19)
+  40022 | Django (PBKDF2-SHA256)
+    124 | Django (SHA-1)
+  40056 | Flask Session Cookie ($salt.$salt.$pass)
+  40035 | Apache Shiro 1 SHA-512
+  19500 | Ruby on Rails Restful-Authentication
+  27200 | Ruby on Rails Restful Auth (one round, no sitekey)
+  35800 | Symfony Legacy SHA256
+  30000 | Python Werkzeug MD5 (HMAC-MD5 (key = $salt))
+  30120 | Python Werkzeug SHA256 (HMAC-SHA256 (key = $salt))
+  40042 | Python passlib pbkdf2-sha512
+  40043 | Python passlib pbkdf2-sha256
+  40044 | Python passlib pbkdf2-sha1
+   8400 | WBB3 (Woltlab Burning Board)
+  33800 | WBB4 (Woltlab Burning Board) [bcrypt(bcrypt($pass))]
+   2612 | PHPS
+    121 | SMF (Simple Machines Forum) > v1.1
+  40007 | MODX Evolution (uncrypt)
+   3711 | MediaWiki B type
+   4521 | Redmine
+  40051 | Simpla CMS - md5($salt.$pass.md5($pass))
+  24800 | Umbraco HMAC-SHA1
+  32300 | Empire CMS (Admin password)
+     11 | Joomla < 2.5.18
+  35500 | Wordpress bcrypt(hmac-sha384($pass))
+  13900 | OpenCart
+    141 | Episerver 6.x < .NET 4
+   1441 | Episerver 6.x >= .NET 4
+  40026 | PrestaShop
+  16000 | Tripcode
+  40020 | Drupal7
+  40069 | CubeCart (whirlpool($salt.$pass.$salt))
+   4522 | PunBB
+   2811 | MyBB 1.2+, IPB2+ (Invision Power Board)
+   2611 | vBulletin < v3.8.5
+   2711 | vBulletin >= v3.8.5
+     21 | osCommerce, xt:Commerce
+  40052 | XMPP SCRAM PBKDF2-SHA1
+  28300 | Teamspeak 3 (channel hash)
+  22600 | Telegram Desktop < v2.1.14 (PBKDF2-HMAC-SHA1)
+  24500 | Telegram Desktop >= v2.1.14 (PBKDF2-HMAC-SHA512)
+  22301 | Telegram Mobile App Passcode (SHA256)
+     23 | Skype
+  30700 | Anope IRC Services (enc_sha256)
+  40000 | XCA database password
+  24600 | SQLCipher
+  27400 | VMware VMX (PBKDF2-HMAC-SHA1 + AES-256-CBC)
+  14600 | LUKS v1 (legacy)
+  29541 | LUKS v1 RIPEMD-160 + AES
+  29542 | LUKS v1 RIPEMD-160 + Serpent
+  29543 | LUKS v1 RIPEMD-160 + Twofish
+  29544 | LUKS v1 RIPEMD-160 + Blowfish
+  29511 | LUKS v1 SHA-1 + AES
+  29514 | LUKS v1 SHA-1 + Blowfish
+  29512 | LUKS v1 SHA-1 + Serpent
+  29513 | LUKS v1 SHA-1 + Twofish
+  29521 | LUKS v1 SHA-256 + AES
+  29524 | LUKS v1 SHA-256 + Blowfish
+  29522 | LUKS v1 SHA-256 + Serpent
+  29523 | LUKS v1 SHA-256 + Twofish
+  29531 | LUKS v1 SHA-512 + AES
+  29534 | LUKS v1 SHA-512 + Blowfish
+  29532 | LUKS v1 SHA-512 + Serpent
+  29533 | LUKS v1 SHA-512 + Twofish
+  34100 | LUKS v2 argon2 + SHA-256 + AES
+  29491 | VeraCrypt BLAKE2s-256 + XTS 512 bit
+  29492 | VeraCrypt BLAKE2s-256 + XTS 1024 bit
+  29493 | VeraCrypt BLAKE2s-256 + XTS 1536 bit
+  13711 | VeraCrypt RIPEMD160 + XTS 512 bit (legacy)
+  13712 | VeraCrypt RIPEMD160 + XTS 1024 bit (legacy)
+  13713 | VeraCrypt RIPEMD160 + XTS 1536 bit (legacy)
+  13741 | VeraCrypt RIPEMD160 + XTS 512 bit + boot-mode (legacy)
+  13742 | VeraCrypt RIPEMD160 + XTS 1024 bit + boot-mode (legacy)
+  13743 | VeraCrypt RIPEMD160 + XTS 1536 bit + boot-mode (legacy)
+  29411 | VeraCrypt RIPEMD160 + XTS 512 bit
+  29412 | VeraCrypt RIPEMD160 + XTS 1024 bit
+  29413 | VeraCrypt RIPEMD160 + XTS 1536 bit
+  29441 | VeraCrypt RIPEMD160 + XTS 512 bit + boot-mode
+  29442 | VeraCrypt RIPEMD160 + XTS 1024 bit + boot-mode
+  29443 | VeraCrypt RIPEMD160 + XTS 1536 bit + boot-mode
+  13751 | VeraCrypt SHA256 + XTS 512 bit (legacy)
+  13752 | VeraCrypt SHA256 + XTS 1024 bit (legacy)
+  13753 | VeraCrypt SHA256 + XTS 1536 bit (legacy)
+  13761 | VeraCrypt SHA256 + XTS 512 bit + boot-mode (legacy)
+  13762 | VeraCrypt SHA256 + XTS 1024 bit + boot-mode (legacy)
+  13763 | VeraCrypt SHA256 + XTS 1536 bit + boot-mode (legacy)
+  29451 | VeraCrypt SHA256 + XTS 512 bit
+  29452 | VeraCrypt SHA256 + XTS 1024 bit
+  29453 | VeraCrypt SHA256 + XTS 1536 bit
+  29461 | VeraCrypt SHA256 + XTS 512 bit + boot-mode
+  29462 | VeraCrypt SHA256 + XTS 1024 bit + boot-mode
+  29463 | VeraCrypt SHA256 + XTS 1536 bit + boot-mode
+  13721 | VeraCrypt SHA512 + XTS 512 bit (legacy)
+  13722 | VeraCrypt SHA512 + XTS 1024 bit (legacy)
+  13723 | VeraCrypt SHA512 + XTS 1536 bit (legacy)
+  29421 | VeraCrypt SHA512 + XTS 512 bit
+  29422 | VeraCrypt SHA512 + XTS 1024 bit
+  29423 | VeraCrypt SHA512 + XTS 1536 bit
+  13771 | VeraCrypt Streebog-512 + XTS 512 bit (legacy)
+  13772 | VeraCrypt Streebog-512 + XTS 1024 bit (legacy)
+  13773 | VeraCrypt Streebog-512 + XTS 1536 bit (legacy)
+  13781 | VeraCrypt Streebog-512 + XTS 512 bit + boot-mode (legacy)
+  13782 | VeraCrypt Streebog-512 + XTS 1024 bit + boot-mode (legacy)
+  13783 | VeraCrypt Streebog-512 + XTS 1536 bit + boot-mode (legacy)
+  29471 | VeraCrypt Streebog-512 + XTS 512 bit
+  29472 | VeraCrypt Streebog-512 + XTS 1024 bit
+  29473 | VeraCrypt Streebog-512 + XTS 1536 bit
+  29481 | VeraCrypt Streebog-512 + XTS 512 bit + boot-mode
+  29482 | VeraCrypt Streebog-512 + XTS 1024 bit + boot-mode
+  29483 | VeraCrypt Streebog-512 + XTS 1536 bit + boot-mode
+  13731 | VeraCrypt Whirlpool + XTS 512 bit (legacy)
+  13732 | VeraCrypt Whirlpool + XTS 1024 bit (legacy)
+  13733 | VeraCrypt Whirlpool + XTS 1536 bit (legacy)
+  29431 | VeraCrypt Whirlpool + XTS 512 bit
+  29432 | VeraCrypt Whirlpool + XTS 1024 bit
+  29433 | VeraCrypt Whirlpool + XTS 1536 bit
+  37900 | BestCrypt Container (.jbc), SHA-256 + AES-CBC
+  37901 | BestCrypt Container (.jbc), SHA-256 + AES-XTS
+  37902 | BestCrypt Container (.jbc), SHA-512
+  37903 | BestCrypt Container (.jbc), Whirlpool-512
+  23900 | BestCrypt v3 Volume Encryption
+  24000 | BestCrypt v4 Volume Encryption
+  16700 | FileVault 2
+  27500 | VirtualBox (PBKDF2-HMAC-SHA256 & AES-128-XTS)
+  27600 | VirtualBox (PBKDF2-HMAC-SHA256 & AES-256-XTS)
+  20011 | DiskCryptor SHA512 + XTS 512 bit
+  20012 | DiskCryptor SHA512 + XTS 1024 bit
+  20013 | DiskCryptor SHA512 + XTS 1536 bit
+  22100 | BitLocker
+  12900 | Android FDE (Samsung DEK)
+   8800 | Android FDE <= 4.3
+  44000 | Android FDE >= 4.4 (scrypt)
+  44100 | Android FDE >= 5.0 (scrypt, keymaster RSA)
+  38800 | OpenBSD softraid FDE (PBKDF2-HMAC-SHA1)
+  38810 | OpenBSD softraid FDE (bcrypt-pbkdf)
+  38302 | Apple DMG (cdsaencr v1, PBKDF2-HMAC-SHA1 + 3DES key wrap)
+  38300 | Apple DMG (encrcdsa v2, PBKDF2-HMAC-SHA1 + AES-192 key)
+  38301 | Apple DMG (encrcdsa v2, PBKDF2-HMAC-SHA1 + 3DES key)
+  18300 | Apple File System (APFS)
+  38700 | FreeBSD GELI
+   6211 | TrueCrypt RIPEMD160 + XTS 512 bit (legacy)
+   6212 | TrueCrypt RIPEMD160 + XTS 1024 bit (legacy)
+   6213 | TrueCrypt RIPEMD160 + XTS 1536 bit (legacy)
+   6241 | TrueCrypt RIPEMD160 + XTS 512 bit + boot-mode (legacy)
+   6242 | TrueCrypt RIPEMD160 + XTS 1024 bit + boot-mode (legacy)
+   6243 | TrueCrypt RIPEMD160 + XTS 1536 bit + boot-mode (legacy)
+  29311 | TrueCrypt RIPEMD160 + XTS 512 bit
+  29312 | TrueCrypt RIPEMD160 + XTS 1024 bit
+  29313 | TrueCrypt RIPEMD160 + XTS 1536 bit
+  29341 | TrueCrypt RIPEMD160 + XTS 512 bit + boot-mode
+  29342 | TrueCrypt RIPEMD160 + XTS 1024 bit + boot-mode
+  29343 | TrueCrypt RIPEMD160 + XTS 1536 bit + boot-mode
+   6221 | TrueCrypt SHA512 + XTS 512 bit (legacy)
+   6222 | TrueCrypt SHA512 + XTS 1024 bit (legacy)
+   6223 | TrueCrypt SHA512 + XTS 1536 bit (legacy)
+  29321 | TrueCrypt SHA512 + XTS 512 bit
+  29322 | TrueCrypt SHA512 + XTS 1024 bit
+  29323 | TrueCrypt SHA512 + XTS 1536 bit
+   6231 | TrueCrypt Whirlpool + XTS 512 bit (legacy)
+   6232 | TrueCrypt Whirlpool + XTS 1024 bit (legacy)
+   6233 | TrueCrypt Whirlpool + XTS 1536 bit (legacy)
+  29331 | TrueCrypt Whirlpool + XTS 512 bit
+  29332 | TrueCrypt Whirlpool + XTS 1024 bit
+  29333 | TrueCrypt Whirlpool + XTS 1536 bit
+  22400 | AES Crypt (SHA256)
+  29910 | ENCsecurity Datavault (PBKDF2/no keychain)
+  29920 | ENCsecurity Datavault (PBKDF2/keychain)
+  29930 | ENCsecurity Datavault (MD5/no keychain)
+  29940 | ENCsecurity Datavault (MD5/keychain)
+   2200 | EncFS (AES)
+  16900 | Ansible Vault
+  38900 | Google fscrypt (Argon2id)
+   2300 | OpenSSL enc (AES-CBC, EVP_BytesToKey)
+  32700 | Kremlin Encrypt 3.0 w/NewDES
+  13200 | AxCrypt 1
+  13300 | AxCrypt 1 in-memory SHA1
+  23500 | AxCrypt 2 AES-128
+  23600 | AxCrypt 2 AES-256
+  12200 | eCryptfs
+  44800 | bcrypt file encryption (.bfe)
+  37200 | gocryptfs
+  11600 | 7-Zip
+  12500 | RAR3-hp
+  23800 | RAR3-p (Compressed)
+  23700 | RAR3-p (Uncompressed)
+  13000 | RAR5
+  17220 | PKZIP (Compressed Multi-File)
+  17200 | PKZIP (Compressed)
+  17225 | PKZIP (Mixed Multi-File)
+  17230 | PKZIP (Mixed Multi-File Checksum-Only)
+  17240 | PKZIP (Streaming)
+  17210 | PKZIP (Uncompressed)
+  20500 | PKZIP Master Key
+  20510 | PKZIP Master Key (6 byte optimization)
+  17060 | GPG (AES-256 (SHA-1($pass)), Symmetric, MDC)
+  17070 | GPG (AES-256 (SHA-256($pass)), Symmetric, MDC)
+  17080 | GPG (AES-256 (SHA-512($pass)), Symmetric, MDC)
+  23001 | SecureZIP AES-128
+  23002 | SecureZIP AES-192
+  23003 | SecureZIP AES-256
+  31200 | Veeam VBK
+  13600 | WinZip
+  18900 | Android Backup
+  24700 | Stuffit5
+  14700 | iTunes backup < 10.0
+  14800 | iTunes backup >= 10.0
+  10400 | PDF 1.1 - 1.3 (Acrobat 2 - 4)
+  10410 | PDF 1.1 - 1.3 (Acrobat 2 - 4), collider #1
+  10420 | PDF 1.1 - 1.3 (Acrobat 2 - 4), collider #2
+  10510 | PDF 1.3 - 1.6 (Acrobat 4 - 8) w/ RC4-40
+  10500 | PDF 1.4 - 1.6 (Acrobat 5 - 8)
+  25400 | PDF 1.4 - 1.6 (Acrobat 5 - 8) - user and owner pass
+  10600 | PDF 1.7 Level 3 (Acrobat 9)
+  10700 | PDF 1.7 Level 8 (Acrobat 10 - 11)
+   9400 | MS Office 2007
+   9500 | MS Office 2010
+   9600 | MS Office 2013
+  25300 | MS Office 2016 - SheetProtection
+   9700 | MS Office <= 2003 $0/$1, MD5 + RC4
+   9710 | MS Office <= 2003 $0/$1, MD5 + RC4, collider #1
+   9720 | MS Office <= 2003 $0/$1, MD5 + RC4, collider #2
+   9810 | MS Office <= 2003 $3, SHA1 + RC4, collider #1
+   9820 | MS Office <= 2003 $3, SHA1 + RC4, collider #2
+   9800 | MS Office <= 2003 $3/$4, SHA1 + RC4
+  18400 | Open Document Format (ODF) 1.2 (SHA-256, AES)
+  18600 | Open Document Format (ODF) 1.1 (SHA-1, Blowfish)
+  16200 | Apple Secure Notes
+  23300 | Apple iWork
+  36400 | KDE KWallet 4.13+ (PBKDF2-HMAC-SHA512, Blowfish)
+  36410 | KDE KWallet < 4.13 (SHA-1, Blowfish)
+   6600 | 1Password, agilekeychain
+   8200 | 1Password, cloudkeychain
+  31800 | 1Password, mobilekeychain (1Password 8)
+  34900 | Dashlane (legacy, local master password)
+   9000 | Password Safe v2
+  40011 | Password Safe v3
+   6800 | LastPass + LastPass sniffed
+  31400 | SecureCRT MasterPassphrase v2
+  13400 | KeePass (KDBX v2/v3)
+  29700 | KeePass (KDBX v2/v3) - keyfile only
+  34301 | KeePass AESKDF (KDBX v4)
+  34300 | KeePass Argon2 (KDBX v4)
+  23400 | Bitwarden
+  26000 | Mozilla key3.db
+  26100 | Mozilla key4.db
+  26150 | Mozilla key4.db SHA384
+  23100 | Apple Keychain
+  24430 | PKCS#12 (.pfx, .p12) (SHA1 + HMAC-SHA1)
+  24440 | PKCS#12 (.pfx, .p12) (SHA256 + HMAC-SHA256)
+  24410 | PKCS#8 Private Keys (PBKDF2-HMAC-SHA1 + 3DES/AES)
+  24420 | PKCS#8 Private Keys (PBKDF2-HMAC-SHA256 + 3DES/AES)
+  15500 | JKS Java Key Store Private Keys (SHA1)
+  17010 | GPG (AES-128/AES-256 (SHA-1($pass)))
+  17020 | GPG (AES-128/AES-256 (SHA-512($pass)))
+  17030 | GPG (AES-128/AES-256 (SHA-256($pass)))
+  17050 | GPG (AES-OCB-128 (SHA-1($pass)))
+  17040 | GPG (CAST5 (SHA-1($pass)))
+  22911 | RSA/DSA/EC/OpenSSH Private Keys ($0$)
+  22921 | RSA/DSA/EC/OpenSSH Private Keys ($6$)
+  22931 | RSA/DSA/EC/OpenSSH Private Keys ($1, $3$)
+  22941 | RSA/DSA/EC/OpenSSH Private Keys ($4$)
+  22951 | RSA/DSA/EC/OpenSSH Private Keys ($5$)
+  36800 | OpenSSH Private Keys (bcrypt-pbkdf)
+  37800 | PuTTY Private Key (PPK) v2, AES-256-CBC
+  37801 | PuTTY Private Key (PPK) v3, Argon2 + AES-256-CBC
+  36000 | BIP39 Passphrase Recovery (ASCII, P2SH/P2PKH/P2WPKH)
+  36001 | BIP39 Seed Recovery (ASCII, P2SH/P2PKH/P2WPKH)
+  46002 | Lace Wallet (SBV1, Argon2id + ChaCha20-Poly1305)
+  36700 | Cardano Daedalus Wallet (Byron era, spending password)
+  46003 | Cardano EMIP-003 Wallet (PBKDF2-HMAC-SHA512, ChaCha20-Poly1305)
+  37700 | Cardano Eternl Wallet (PBKDF2-HMAC-SHA512, ChaCha20)
+  45700 | Jaxx Liberty Wallet (PBKDF2-SHA256 5000, AES-256-GCM)
+  29600 | Terra Station Wallet (AES256-CBC(PBKDF2($pass)))
+  31900 | MetaMask Mobile Wallet
+  26600 | MetaMask Wallet (needs all data, checks AES-GCM tag)
+  26610 | MetaMask Wallet (short hash, plaintext check)
+  37240 | MetaMask Wallet (short hash, 32 byte vault)
+  44500 | Tezos Presale Wallet (PBKDF2-SHA512, ed25519)
+  46001 | Phantom Wallet (PBKDF2-HMAC-SHA256 + XSalsa20-Poly1305)
+  46000 | Phantom Wallet (scrypt + XSalsa20-Poly1305)
+  29800 | Bisq .wallet (scrypt)
+  37231 | BitGo Wallet Key (sjcl, AES-CCM)
+  21000 | BitShares v0.x - sha512(sha512_bin(pass))
+  44300 | Bitcoin BIP38 Private Key (no EC multiply)
+  28501 | Bitcoin WIF private key (P2PKH), compressed
+  28502 | Bitcoin WIF private key (P2PKH), uncompressed
+  28503 | Bitcoin WIF private key (P2WPKH, Bech32), compressed
+  28504 | Bitcoin WIF private key (P2WPKH, Bech32), uncompressed
+  28505 | Bitcoin WIF private key (P2SH(P2WPKH)), compressed
+  28506 | Bitcoin WIF private key (P2SH(P2WPKH)), uncompressed
+  30901 | Bitcoin raw private key (P2PKH), compressed
+  30902 | Bitcoin raw private key (P2PKH), uncompressed
+  30903 | Bitcoin raw private key (P2WPKH, Bech32), compressed
+  30904 | Bitcoin raw private key (P2WPKH, Bech32), uncompressed
+  30905 | Bitcoin raw private key (P2SH(P2WPKH)), compressed
+  30906 | Bitcoin raw private key (P2SH(P2WPKH)), uncompressed
+  11300 | Bitcoin/Litecoin wallet.dat
+  16600 | Electrum Wallet (Salt-Type 1-3)
+  21700 | Electrum Wallet (Salt-Type 4)
+  21800 | Electrum Wallet (Salt-Type 5)
+  37232 | Block.io Wallet Key (Secret PIN)
+  12700 | Blockchain, My Wallet
+  15200 | Blockchain, My Wallet, V2
+  34700 | Blockchain, My Wallet, Legacy Wallets
+  40040 | Blockchain, My Wallet, Second Password (SHA256)
+  32500 | Dogechain.info Wallet
+  32501 | Dogechain.info Wallet (AES-GCM)
+  44200 | Sollet Wallet (PBKDF2-SHA256, XSalsa20)
+  45500 | Monero Wallet
+  37230 | Copay Wallet Backup (sjcl, AES-CCM)
+  45900 | Sparrow Wallet (SPRW1, Argon2id 256MiB + XTS-AES-128)
+  45800 | Brave Wallet (PBKDF2-HMAC-SHA256, AES-256-GCM-SIV)
+  30800 | TronLink Wallet (PBKDF2-HMAC-SHA512, AES-256-CTR)
+  25500 | Stargazer Stellar Wallet XLM
+  16300 | Ethereum Pre-Sale Wallet, PBKDF2-HMAC-SHA256
+  15600 | Ethereum Wallet, PBKDF2-HMAC-SHA256
+  15700 | Ethereum Wallet, SCRYPT
+  45600 | SubWallet / polkadot-js keyring (scrypt + XSalsa20-Poly1305)
+  22500 | MultiBit Classic .key (MD5)
+  27700 | MultiBit Classic .wallet (scrypt)
+  22700 | MultiBit HD (scrypt)
+  28200 | Exodus Desktop Wallet (scrypt)
+  15800 | xchain-crypto Keystore (THORChain, THORSwap)
+  18100 | TOTP (HMAC-SHA1)
+  37000 | MIFARE Ultralight C 3DES Key Recovery
+  47000 | OSDP Secure Channel (SCBK)
+  47001 | OSDP Secure Channel (MK)
+  36901 | iClass Legacy (partial div_key + iClass Cipher, dual-MAC)
+  36900 | iClass Standard (DES + hash0 + iClass Cipher, dual-MAC)
+   2000 | STDOUT
+  99999 | Plaintext
+   1310 | sha224($pass.$salt)
+   1320 | sha224($salt.$pass)
+   5200 | Password Safe v3
+   5720 | Cisco-ISE Hashed Password (SHA256)
+   6050 | HMAC-RIPEMD160 (key = $pass)
+   6060 | HMAC-RIPEMD160 (key = $salt)
+   6400 | AIX {ssha256}
+   6500 | AIX {ssha512}
+   6700 | AIX {ssha1}
+   7100 | macOS v10.8+ (PBKDF2-SHA512)
+   7200 | GRUB 2
+   7900 | Drupal7
+   9200 | Cisco-IOS $8$ (PBKDF2-SHA256)
+  10000 | Django (PBKDF2-SHA256)
+  10300 | SAP CODVN H (PWDSALTEDHASH) iSSHA-1
+  10900 | PBKDF2-HMAC-SHA256
+  10901 | RedHat 389-DS LDAP (PBKDF2-HMAC-SHA256)
+  11000 | PrestaShop
+  11750 | HMAC-Streebog-256 (key = $pass), big-endian
+  11760 | HMAC-Streebog-256 (key = $salt), big-endian
+  11850 | HMAC-Streebog-512 (key = $pass), big-endian
+  11860 | HMAC-Streebog-512 (key = $salt), big-endian
+  11900 | PBKDF2-HMAC-MD5
+  12000 | PBKDF2-HMAC-SHA1
+  12001 | Atlassian (PBKDF2-HMAC-SHA1)
+  12100 | PBKDF2-HMAC-SHA512
+  12150 | Apache Shiro 1 SHA-512
+  12300 | Oracle T: Type (Oracle 12+)
+  12800 | MS-AzureSync PBKDF2-HMAC-SHA256
+  15100 | Juniper/NetBSD sha1crypt
+  18500 | sha1(md5(md5($pass)))
+  18800 | Blockchain, My Wallet, Second Password (SHA256)
+  19210 | QNX 7 /etc/shadow (SHA512)
+  20200 | Python passlib pbkdf2-sha512
+  20300 | Python passlib pbkdf2-sha256
+  20400 | Python passlib pbkdf2-sha1
+  20600 | Oracle Transportation Management (SHA256)
+  20720 | sha256($salt.sha256($pass))
+  20730 | sha256(sha256($pass.$salt))
+  21300 | md5($salt.sha1($salt.$pass))
+  21420 | sha256($salt.sha256_bin($pass))
+  21600 | Web2py pbkdf2-sha512
+  22800 | Simpla CMS - md5($salt.$pass.md5($pass))
+  23200 | XMPP SCRAM PBKDF2-SHA1
+  24200 | MongoDB ServerKey SCRAM-SHA-256
+  26300 | FortiGate256 (FortiOS256)
+  28600 | PostgreSQL SCRAM-SHA-256
+  29100 | Flask Session Cookie ($salt.$salt.$pass)
+  32000 | NetIQ SSPR (MD5)
+  32010 | NetIQ SSPR (SHA1)
+  32020 | NetIQ SSPR (SHA-1 with Salt)
+  32030 | NetIQ SSPR (SHA-256 with Salt)
+  32031 | Adobe AEM (SSPR, SHA-256 with Salt)
+  32040 | NetIQ SSPR (SHA-512 with Salt)
+  32041 | Adobe AEM (SSPR, SHA-512 with Salt)
+  32050 | NetIQ SSPR (PBKDF2WithHmacSHA1)
+  32060 | NetIQ SSPR (PBKDF2WithHmacSHA256)
+  32070 | NetIQ SSPR (PBKDF2WithHmacSHA512)
+  32410 | sha512(sha512($pass).$salt)
+  32420 | sha512(sha512_bin($pass).$salt)
+  32600 | CubeCart (whirlpool($salt.$pass.$salt))
+  32900 | PBKDF1-SHA1
+  33100 | md5($salt.md5($pass).$salt)
+  33300 | HMAC-BLAKE2S (key = $pass)
+  33650 | HMAC-RIPEMD320 (key = $pass)
+  33660 | HMAC-RIPEMD320 (key = $salt)
+  33900 | Citrix NetScaler (PBKDF2-HMAC-SHA256)
+  34400 | sha224(sha224($pass))
+  34500 | sha224(sha1($pass))
+  35000 | SAP CODVN H (PWDSALTEDHASH) isSHA512

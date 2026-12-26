@@ -322,7 +322,7 @@ By default, `hash-cracker` enables optimized kernels, enables loopback, disables
 - `-n`, `--no-limit` - disable optimized kernels
 - `--hwmon-enable` - enable hardware monitoring
 - `-m`, `--module-info` - print descriptions of the available modules and exit
-- `-s [hash-name]`, `--search [hash-name]` - search the local hash type database and exit
+- `-s [hash-name]`, `--search [hash-name]` - search the hash types of the configured Hashcat and exit. Without a usable Hashcat, this searches the bundled list of Hashcat 8.1.0
 - `-d`, `--disable-cracked` - suppress cracked hashes on stdout by writing them to `/dev/null`
 - `--dry-run` - print the resolved hashcat commands without executing them; preprocessor file/tool actions are reported and skipped
 - `--no-session-log` - disable session stats logging to file
