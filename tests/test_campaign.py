@@ -521,7 +521,9 @@ class CampaignContractTests(unittest.TestCase):
         )
 
         self.artifact.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
-        with self.assertRaisesRegex(campaign.CampaignError, "campaign artifact changed"):
+        with self.assertRaisesRegex(
+            campaign.CampaignError, "campaign artifact changed: .*; undo .* or create a new plan"
+        ):
             campaign.validate_manifest(
                 argparse.Namespace(**vars(args), manifest=str(self.manifest))
             )
@@ -631,14 +633,17 @@ class CampaignContractTests(unittest.TestCase):
 
     def test_validation_allows_legacy_manifest_without_artifacts(self) -> None:
         args = self.create_args()
+        args.release = 'v6.9.0 "Old"'
         campaign.create_manifest(args)
         manifest = json.loads(self.manifest.read_text(encoding="utf-8"))
         del manifest["artifacts"]
         self.manifest.write_text(json.dumps(manifest), encoding="utf-8")
 
-        campaign.validate_manifest(
-            argparse.Namespace(**vars(args), manifest=str(self.manifest))
-        )
+        args = argparse.Namespace(**vars(args), manifest=str(self.manifest))
+        campaign.validate_manifest(args)
+        args.release = 'v6.10.0 "New"'
+        with self.assertRaisesRegex(campaign.CampaignError, "only that version can run it"):
+            campaign.validate_manifest(args)
 
     def test_command_record_allows_only_campaign_generated_flags_to_differ(self) -> None:
         args = self.create_args()

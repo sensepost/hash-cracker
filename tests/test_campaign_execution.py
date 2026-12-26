@@ -250,7 +250,7 @@ class CampaignExecutionTests(unittest.TestCase):
     def test_campaign_of_another_release_names_that_release(self):
         advice = ('This campaign was planned by v6.0.1, and only that version can run it. '
                   'You are using v')
-        switch = 'Switch back with: git checkout v6.0.1\n'
+        switch = 'Create a new plan, or switch back with: git checkout v6.0.1\n'
         self.env['FIXTURE_STOP'] = '3'
         self.plan()
 

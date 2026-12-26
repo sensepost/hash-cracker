@@ -646,7 +646,8 @@ def other_release_advice(manifest: dict, release: str) -> str:
         return ""
     return (
         f"This campaign was planned by {planned[0]}, and only that version can run it. "
-        f"You are using {current[0]}.\nSwitch back with: git checkout {planned[0]}"
+        f"You are using {current[0]}.\n"
+        f"Create a new plan, or switch back with: git checkout {planned[0]}"
     )
 
 
