@@ -11,6 +11,8 @@ import sys
 import unittest
 from pathlib import Path
 
+from rule_files import rule_file_count
+
 REPO = Path(__file__).resolve().parents[1]
 READER = REPO / "scripts" / "plaintexts.py"
 
@@ -290,7 +292,7 @@ class PlaintextProcessorTests(unittest.TestCase):
             (self.capture_dir / "input-1").read_bytes(),
             b"password\n\xc3\xa9\n",
         )
-        self.assertEqual(len(self.hashcat_calls.read_text().splitlines()), 10)
+        self.assertEqual(len(self.hashcat_calls.read_text().splitlines()), 6 + rule_file_count(19))
 
     def test_jobs_accept_passwords_and_usernames_that_are_not_utf8(self):
         self.hashlist.write_bytes(b"HOST\\Andr\xe9:500:aa:bb:::\nzoe:501:aa:cc:::\n")
@@ -335,9 +337,9 @@ class PlaintextProcessorTests(unittest.TestCase):
         self.env["MKPASS_BIN"] = str(markov_helper)
 
         for job, arguments, input_data, calls, expected in (
-            (16, ("--job", "16"), None, 21, b"Administrator\nbackup\n"),
+            (16, ("--job", "16"), None, 1 + rule_file_count(16), b"Administrator\nbackup\n"),
             (17, (), "17\np\n2\n6\nn\n0\n", 1, b"blue\nred\n\xc3\xa9\n"),
-            (19, ("--job", "19"), None, 10, b"\nSummer\n"),
+            (19, ("--job", "19"), None, 6 + rule_file_count(19), b"\nSummer\n"),
         ):
             with self.subTest(job=job):
                 self.hashcat_calls.unlink(missing_ok=True)

@@ -5,8 +5,8 @@
 processor_bootstrap
 
 # Rules
-source scripts/rules/rules.config
-RULELIST=("$rule3" "$robotmyfavorite" "$fbfull" "$tenKrules" "$NSAKEYv2" "$fordyv1" "$pantag" "$OUTD" "$TOXICSP" "$techtrip2" "$williamsuper" "$digits3" "$big" "$generated3" "$huge")
+source scripts/rules/unique/jobs.config
+RULELIST=("${JOB_9_RULES[@]}")
 
 # Temporary Files
 tmp=$(dryrun_tempfile iterate)

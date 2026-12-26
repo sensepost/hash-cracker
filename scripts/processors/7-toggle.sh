@@ -16,7 +16,8 @@ fi
 
 # Rules
 source scripts/rules/rules.config
-RULELIST=("$rockyou30000" "$ORTRTS" "$OUTD" "$passwordpro" "$d3ad0ne" "$d3adhob0" "$generated2" "$toprules2020" "$digits1" "$digits2" "$hob064" "$leetspeak" "$toggles2")
+source scripts/rules/unique/jobs.config
+RULELIST=("${JOB_7_RULES[@]}")
 
 # Logic (toggles2 contains all rules of toggles1)
 for RULE in "${RULELIST[@]}"; do

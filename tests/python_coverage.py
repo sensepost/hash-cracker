@@ -44,9 +44,11 @@ def executable_lines(path: Path) -> set[int]:
 
 
 def run_campaign_tests() -> bool:
-    suite = unittest.defaultTestLoader.discover(
-        start_dir=str(TESTS_DIR),
-        pattern="test_*.py",
+    # The rule file tests run no campaign code, and tracing them takes minutes.
+    suite = unittest.defaultTestLoader.loadTestsFromNames(
+        path.stem
+        for path in sorted(TESTS_DIR.glob("test_*.py"))
+        if path.name != "test_rules.py"
     )
     result = unittest.TextTestRunner(verbosity=1).run(suite)
     return result.wasSuccessful()

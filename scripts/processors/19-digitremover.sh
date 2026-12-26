@@ -5,8 +5,8 @@
 processor_bootstrap
 
 # Rules
-source scripts/rules/rules.config
-RULELIST=("$fbfull" "$ORTRTS" "$NSAKEYv2" "$techtrip2")
+source scripts/rules/unique/jobs.config
+RULELIST=("${JOB_19_RULES[@]}")
 
 # Temporary Files
 tmp=$(dryrun_tempfile digitremover)

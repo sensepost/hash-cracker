@@ -1,0 +1,2 @@
+# Generated files: do not show their changes.
+scripts/rules/unique/*.rule -diff linguist-generated=true
