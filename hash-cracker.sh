@@ -67,7 +67,7 @@ function banner_center_line() {
 }
 
 function release_version_text() {
-    printf '%s' 'v6.17.0 "Campaign Status"'
+    printf '%s' 'v6.17.1 "Paused Campaigns"'
 }
 
 function release_label_text() {
@@ -626,7 +626,8 @@ function campaign_command_finish() {
     fi
     if [ "$rc" -eq 0 ] || [ "$rc" -eq 1 ]; then
         state='completed'
-    elif { [ "$rc" -eq 3 ] || [ "$rc" -eq 4 ]; } && [ -f "${CAMPAIGN_RESTORE_FILE:-}" ]; then
+    elif [[ "$rc" == [2-5] ]] && [ -f "${CAMPAIGN_RESTORE_FILE:-}" ]; then
+        # Hashcat stopped early: quit (2), checkpoint (3), runtime limit (4), or finish (5).
         state='interrupted'
         CAMPAIGN_NATIVE_PAUSED=1
     fi
@@ -665,8 +666,6 @@ function campaign_jobs_for_source() {
 }
 
 function campaign_artifact_paths() {
-    local path
-
     printf '%s\n' \
         "$HASHCAT_BIN" \
         hash-cracker.sh \
@@ -680,14 +679,10 @@ function campaign_artifact_paths() {
     find scripts/processors scripts/selectors scripts/rules \
         scripts/extensions/pack \
         -type f \( -name '*.sh' -o -name '*.config' -o -name '*.py' -o -name '*.rule' \) -print 2>/dev/null | LC_ALL=C sort
-    for path in \
-        "${COMMON_SUBSTR_BIN:-}" \
-        "${MKPASS_BIN:-}" \
-        "${CEWL:-}"; do
-        if [ -n "$path" ] && [ -f "$path" ]; then
-            printf '%s\n' "$path"
-        fi
-    done
+    # Only helpers of jobs that campaigns support. Jobs 17 and 18 have their own.
+    if [ -f "${COMMON_SUBSTR_BIN:-}" ]; then
+        printf '%s\n' "$COMMON_SUBSTR_BIN"
+    fi
 }
 
 function campaign_artifact_args() {
@@ -852,6 +847,7 @@ function run_campaign_execute() {
     campaign_args=(
         python3 scripts/campaign.py validate
         --manifest "$manifest"
+        --release "$(release_version_text)"
         --config "$CONFIGFILE"
         --hashlist "$HASHLIST"
         --potfile "$POTFILE"

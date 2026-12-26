@@ -268,7 +268,8 @@ if [ -n "$CAMPAIGN_STATUS" ]; then
         status_error "--campaign-status requires python3."
         exit 1
     fi
-    python3 scripts/campaign.py status --manifest "$CAMPAIGN_STATUS"
+    python3 scripts/campaign.py status --manifest "$CAMPAIGN_STATUS" \
+        --release "$(release_version_text)"
     exit $?
 fi
 if [ -n "$CAMPAIGN_PLAN" ] && [ -z "$CAMPAIGN_OUTPUT" ]; then
@@ -415,10 +416,10 @@ run_hashcat() {
         # shellcheck disable=SC2034
         CAMPAIGN_ACTIVE_COMMAND_INDEX=-1
         if [ "$finish_rc" -eq 0 ] && [ "${CAMPAIGN_NATIVE_PAUSED:-0}" -eq 1 ]; then
-            status_heading "Hashcat paused with a saved checkpoint (exit code $rc). Resume this campaign to continue."
+            status_heading "Hashcat paused with a saved checkpoint (exit code $rc). --resume continues this command."
             exit 130
         fi
-        if [ "$rc" -eq 2 ] || [ "$rc" -eq 3 ] || [ "$rc" -eq 4 ]; then
+        if [[ "$rc" == [2-5] ]]; then
             status_error "Hashcat stopped without a resumable checkpoint (exit code $rc)."
             exit "$rc"
         fi

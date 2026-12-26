@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## v6.17.1 - Paused Campaigns
+
+### Fixed
+
+- Quitting Hashcat with `q` pauses a campaign and keeps the checkpoint, and
+  `--resume` continues the same command. Before, the progress of that command was
+  lost. The finish key `f` also pauses the campaign. Before, the next command
+  started at once. (#152)
+- Installing or removing CeWL, or another `MKPASS_BIN`, no longer blocks a
+  campaign. Campaigns do not use these tools. If another file was added or is
+  missing, the error names it. (#155)
+- After an update, `--campaign-status` and `--resume` name the version that planned
+  the campaign, and how to go back to it. The status recommended a command that
+  could not work, and the error did not explain why. (#156)
+
 ## v6.17.0 - Campaign Status
 
 ### Added

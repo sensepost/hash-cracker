@@ -30,7 +30,7 @@ class RecoveryTests(unittest.TestCase):
         self.fixture.tearDown()
 
     def args(self, **kwargs):
-        return argparse.Namespace(manifest=str(self.manifest), index=0,
+        return argparse.Namespace(manifest=str(self.manifest), release='test', index=0,
                                   step_id='step-001', command_index=0, **kwargs)
 
     def start_and_record(self):
@@ -215,6 +215,13 @@ class RecoveryTests(unittest.TestCase):
                 with self.assertRaisesRegex(campaign.CampaignError, 'checkpoint is missing'):
                     operation(self.args())
                 self.assertEqual(self.manifest.read_bytes(), snapshot)
+
+        for exit_code in (2, 3, 5):
+            manifest = json.loads(snapshot)
+            manifest['steps'][0]['commands'][0]['exit_code'] = exit_code
+            self.manifest.write_text(json.dumps(manifest), encoding='utf-8')
+            with self.assertRaisesRegex(campaign.CampaignError, 'checkpoint is missing'):
+                campaign.mark_running(self.args())
 
         manifest = json.loads(snapshot)
         manifest['steps'][0]['commands'][0]['session'] = None

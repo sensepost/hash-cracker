@@ -526,6 +526,36 @@ class CampaignContractTests(unittest.TestCase):
                 argparse.Namespace(**vars(args), manifest=str(self.manifest))
             )
 
+    def test_validation_names_new_and_missing_artifacts(self) -> None:
+        args = self.create_args()
+        campaign.create_manifest(args)
+        old = str(self.artifact.resolve())
+        new = [str((self.root / f"new-{number}").resolve()) for number in range(5)]
+        args.artifact = new
+        with self.assertRaises(campaign.CampaignError) as caught:
+            campaign.validate_manifest(
+                argparse.Namespace(**vars(args), manifest=str(self.manifest))
+            )
+        self.assertIn(f"(new: {', '.join(new[:3])} and 2 more; missing: {old})", str(caught.exception))
+
+    def test_advice_needs_two_different_released_versions(self) -> None:
+        args = self.create_args()
+        args.release = 'v6.9.0 "Old"'
+        campaign.create_manifest(args)
+        manifest = json.loads(self.manifest.read_text(encoding="utf-8"))
+
+        self.assertIn(
+            "planned by v6.9.0", campaign.other_release_advice(manifest, 'v6.10.0 "New"')
+        )
+        self.assertEqual(campaign.other_release_advice(manifest, 'v6.9.0 "Renamed"'), "")
+        self.assertEqual(campaign.other_release_advice(manifest, "unknown"), "")
+        for release in (None, "", "main; true"):
+            changed = dict(manifest, release=release)
+            self.assertEqual(campaign.other_release_advice(changed, 'v6.10.0 "New"'), "")
+        # Plans without fingerprints are not tied to a release.
+        del manifest["artifacts"]
+        self.assertEqual(campaign.other_release_advice(manifest, 'v6.10.0 "New"'), "")
+
     def test_validation_rejects_changed_configuration(self) -> None:
         args = self.create_args()
         campaign.create_manifest(args)

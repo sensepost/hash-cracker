@@ -1,17 +1,42 @@
 #!/usr/bin/env python3
-"""Opt-in real Hashcat runtime checkpoint and restore contract."""
+"""Opt-in real Hashcat contract for stopping with a checkpoint and restoring it."""
 import base64
 import hashlib
 import json
 import os
+import pty
 import random
 import shlex
+import signal
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+
+
+def quit_with_key(env, *args):
+    """Run hash-cracker in a terminal and press q once Hashcat accepts keys."""
+    pid, terminal = pty.fork()
+    if pid == 0:
+        signal.alarm(150)
+        os.chdir(REPO)
+        os.execvpe('bash', ['bash', './hash-cracker.sh', '--no-session-log', *args], env)
+    output, pressed = b'', False
+    while True:
+        try:
+            data = os.read(terminal, 65536)
+        except OSError:  # Linux reports the end of the terminal as an error.
+            break
+        if not data:
+            break
+        output += data
+        if not pressed and b'[q]uit' in output:
+            os.write(terminal, b'q')
+            pressed = True
+    os.close(terminal)
+    return os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), output.decode(errors='replace')
 
 
 def main():
@@ -28,11 +53,11 @@ def main():
             (root / name).write_text('password\n')
         shim = root / 'hashcat'
         shim.write_text('''#!/usr/bin/env python3
-import json, os, pathlib, subprocess, sys
+import json, os, pathlib, shlex, subprocess, sys
 root = pathlib.Path(os.environ['CHECKPOINT_ROOT'])
 with (root / 'calls').open('a') as stream: stream.write(json.dumps(sys.argv[1:]) + '\\n')
 args = sys.argv[1:]
-if '--restore' not in args: args += ['--runtime=1']
+if '--restore' not in args: args += shlex.split(os.environ.get('CHECKPOINT_ARGS', ''))
 sys.exit(subprocess.run([os.environ['CHECKPOINT_HASHCAT'], *args]).returncode)
 ''')
         shim.chmod(0o700)
@@ -45,7 +70,7 @@ sys.exit(subprocess.run([os.environ['CHECKPOINT_HASHCAT'], *args]).returncode)
               [('HASHLIST', 'hashes'), ('POTFILE', 'pot'), ('WORDLIST', 'words'), ('WORDLIST2', 'words2')]]]))
         env = dict(os.environ, HASH_CRACKER_CONFIG=str(config),
                    SESSION_LOG_DIR=str(root / 'logs'), CHECKPOINT_ROOT=str(root),
-                   CHECKPOINT_HASHCAT=sys.argv[1], FINGERPRINT_SEGMENT_MAX='4', NO_COLOR='1')
+                   CHECKPOINT_HASHCAT=sys.argv[1], CHECKPOINT_ARGS='--runtime=1', FINGERPRINT_SEGMENT_MAX='4', NO_COLOR='1')
         manifest = root / 'campaign.json'
 
         def run(*args):
@@ -93,6 +118,24 @@ sys.exit(subprocess.run([os.environ['CHECKPOINT_HASHCAT'], *args]).returncode)
         calls = [json.loads(line) for line in (root / 'calls').read_text().splitlines()]
         assert len(calls) == 2 and '--restore' in calls[1], calls
         print('[integration] real Hashcat checkpoint loss failed closed, then restore reused the same session and candidate bytes')
+
+        (root / 'calls').unlink()
+        env['CHECKPOINT_ARGS'] = ''
+        manifest = root / 'quit.json'
+        result = run('--plan', '14', '--output', str(manifest))
+        assert result.returncode == 0, result.stdout + result.stderr
+        for number, option in enumerate(('--execute', '--resume'), start=1):
+            code, output = quit_with_key(env, option, str(manifest))
+            assert code == 130 and '--resume continues this command.' in output, output
+            state = json.loads(manifest.read_text())
+            command = state['steps'][0]['commands'][0]
+            assert state['status'] == 'paused' and command['state'] == 'interrupted', command
+            assert command['attempts'] == 1, command
+            assert [item['exit_code'] for item in command['interruptions']] == [2] * number, command
+            assert Path(command['restore_file']).stat().st_size > 0
+        calls = [json.loads(line) for line in (root / 'calls').read_text().splitlines()]
+        assert ['--restore' in call for call in calls] == [False, True], calls
+        print('[integration] quitting real Hashcat with q paused the campaign, and resume used the checkpoint')
 
 
 if __name__ == '__main__':
