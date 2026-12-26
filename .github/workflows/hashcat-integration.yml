@@ -1,15 +1,32 @@
 name: Hashcat Integration
 
 on:
+  schedule:
+    - cron: '17 4 * * 1'
+  pull_request:
+    paths:
+      - .github/workflows/hashcat-integration.yml
+      - Makefile
+      - hash-cracker.sh
+      - scripts/**
+      - tests/integration*
   workflow_dispatch:
     inputs:
+      runner:
+        description: GitHub-hosted runner with a CPU, or your own runner
+        required: false
+        default: hosted
+        type: choice
+        options:
+          - hosted
+          - self-hosted
       device:
-        description: Hashcat device selector (for example, 1 or 1,2)
+        description: Hashcat device selector (for example, 1 or 1,2; self-hosted only)
         required: false
         default: '1'
         type: string
       require_gpu:
-        description: Require Hashcat to report a GPU backend (set to 0 for CPU OpenCL)
+        description: Require Hashcat to report a GPU backend (self-hosted only; set to 0 for CPU OpenCL)
         required: false
         default: '1'
         type: choice
@@ -17,7 +34,7 @@ on:
           - '1'
           - '0'
       token_mask:
-        description: Test Token Mask instead of campaign checkpoint (requires mode 13 and emoji.tokenset)
+        description: Test Token Mask instead of campaign checkpoint (self-hosted only; requires mode 13 and emoji.tokenset)
         required: false
         default: '0'
         type: choice
@@ -28,15 +45,42 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: hashcat-integration
-  cancel-in-progress: false
-
 jobs:
-  hashcat-integration:
-    name: Real Hashcat smoke test
+  hosted:
+    name: Real Hashcat (CPU)
+    if: inputs.runner != 'self-hosted'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: hashcat-integration-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Hashcat and a CPU driver
+        run: |
+          sudo apt-get update --quiet
+          sudo apt-get install --quiet --yes --no-install-recommends hashcat pocl-opencl-icd
+
+      - name: Verify Hashcat backend
+        run: |
+          hashcat --version
+          hashcat -I
+
+      - name: Run real Hashcat integration
+        env:
+          HASHCAT_INTEGRATION_REQUIRE_GPU: '0'
+        run: make test-integration
+
+  self-hosted:
+    name: Real Hashcat (self-hosted)
+    if: inputs.runner == 'self-hosted'
     runs-on: [self-hosted, linux, x64, hashcat]
     timeout-minutes: 10
+    concurrency:
+      group: hashcat-integration-self-hosted
+      cancel-in-progress: false
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

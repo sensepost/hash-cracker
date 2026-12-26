@@ -275,9 +275,8 @@ The Python report covers only first-party `scripts/campaign.py` logic and is wri
 
 ### Optional real Hashcat integration
 
-The default CI suite never starts Hashcat and does not require GPU hardware. An
-opt-in integration check is available for a Linux runner with a real Hashcat
-installation and OpenCL/CUDA backend:
+The default tests use a stand-in for Hashcat. A separate check runs a real
+Hashcat. It needs Linux and an OpenCL or CUDA driver:
 
 ```bash
 HASHCAT_INTEGRATION_DEVICE=1 \
@@ -287,19 +286,21 @@ make test-integration
 
 The check creates isolated temporary inputs, runs real Hashcat-backed mask,
 wordlist/rules, hybrid, and combinator paths against known MD5 test values,
-and verifies the cracked results in a temporary potfile. It does not use the
-developer configuration or modify repository data. `HASHCAT_INTEGRATION_REQUIRE_GPU=0`
-permits a CPU OpenCL backend for local validation.
+and verifies the cracked results in a temporary potfile. It also stops a campaign
+with a time limit, `q`, `f`, and Ctrl+C, and resumes it from the checkpoint. It does
+not use the developer configuration or modify repository data.
+`HASHCAT_INTEGRATION_REQUIRE_GPU=0` permits a CPU OpenCL backend.
 
-The manual [Hashcat Integration workflow](.github/workflows/hashcat-integration.yml)
-targets a trusted self-hosted Linux runner with the labels `self-hosted`,
-`linux`, `x64`, and `hashcat`. It is intentionally manual-only because real
-Hashcat execution and self-hosted runners are outside the deterministic default
-CI contract. The dispatch form defaults to GPU validation; selecting `0` for
-`require_gpu` validates the same cases on a CPU OpenCL backend when the runner
-provides one. Selecting `1` for `token_mask` runs the interactive cases and
-the Token Mask cases. The default selection runs the interactive cases and
-the campaign checkpoint check. For a local run with Hashcat v8.1.0, use:
+The [Hashcat Integration workflow](.github/workflows/hashcat-integration.yml) runs
+this check every week, and for pull requests that change the scripts, on a
+GitHub-hosted runner with the Hashcat and CPU driver packages of Ubuntu.
+
+To use a GPU, start the workflow by hand and select `self-hosted`. This needs a
+trusted Linux runner with the labels `self-hosted`, `linux`, `x64`, and `hashcat`.
+The form defaults to GPU validation; select `0` for `require_gpu` to use a CPU
+OpenCL backend. Select `1` for `token_mask` to run the interactive cases and the
+Token Mask cases instead of the campaign checkpoint check. The Hashcat of Ubuntu
+is too old for Token Mask. For a local run with Hashcat v8.1.0, use:
 
 ```bash
 HASHCAT_INTEGRATION_HASHCAT=/path/to/hashcat-8.1.0/hashcat.bin \

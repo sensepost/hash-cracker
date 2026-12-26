@@ -1,0 +1,42 @@
+name: Restart Without Runner
+
+# GitHub sometimes has no Mac runner and gives up after 15 minutes. This restarts such a run.
+# It may write to Actions, so it must not check out or run code from the repository.
+
+on:
+  workflow_run:
+    workflows: [Portability]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  restart:
+    name: Restart when no runner was available
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt <= 5
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      checks: read
+    steps:
+      - name: Restart the run if that is the only problem
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: repos/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
+          CHECKS: repos/${{ github.repository }}/check-runs
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+          jobs=$(gh api "$RUN/attempts/$ATTEMPT/jobs?per_page=100" --jq '.jobs[]
+            | select(.conclusion != "success" and .conclusion != "skipped") | "\(.id) \(.steps | length)"')
+          [ -n "$jobs" ] || { echo "No unfinished job found."; exit 0; }
+          while read -r id steps; do
+            notes=$(gh api "$CHECKS/$id/annotations" --jq '.[].message')
+            if [ "$steps" -ne 0 ] || ! grep -Fq 'not acquired by Runner' <<<"$notes"; then
+              echo "Job $id ran or was stopped by a person. Not restarting."
+              exit 0
+            fi
+          done <<<"$jobs"
+          echo "No runner was available in attempt $ATTEMPT. Restarting."
+          gh api --method POST "$RUN/rerun-failed-jobs"

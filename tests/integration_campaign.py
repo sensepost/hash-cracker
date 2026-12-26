@@ -16,8 +16,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 
 
-def quit_with_key(env, *args):
-    """Run hash-cracker in a terminal and press q once Hashcat accepts keys."""
+def stop_with_key(env, key, *args):
+    """Run hash-cracker in a terminal and press a key once Hashcat accepts keys."""
     pid, terminal = pty.fork()
     if pid == 0:
         signal.alarm(150)
@@ -33,7 +33,7 @@ def quit_with_key(env, *args):
             break
         output += data
         if not pressed and b'[q]uit' in output:
-            os.write(terminal, b'q')
+            os.write(terminal, key)
             pressed = True
     os.close(terminal)
     return os.WEXITSTATUS(os.waitpid(pid, 0)[1]), output.decode(errors='replace')
@@ -119,23 +119,50 @@ sys.exit(subprocess.run([os.environ['CHECKPOINT_HASHCAT'], *args]).returncode)
         assert len(calls) == 2 and '--restore' in calls[1], calls
         print('[integration] real Hashcat checkpoint loss failed closed, then restore reused the same session and candidate bytes')
 
+        def commands():
+            return state()['steps'][0]['commands']
+
+        def state():
+            return json.loads(manifest.read_text())
+
+        def restores():
+            return ['--restore' in json.loads(line) for line in (root / 'calls').read_text().splitlines()]
+
         (root / 'calls').unlink()
         env['CHECKPOINT_ARGS'] = ''
-        manifest = root / 'quit.json'
+        manifest = root / 'keys.json'
         result = run('--plan', '14', '--output', str(manifest))
         assert result.returncode == 0, result.stdout + result.stderr
-        for number, option in enumerate(('--execute', '--resume'), start=1):
-            code, output = quit_with_key(env, option, str(manifest))
-            assert code == 130 and '--resume continues this command.' in output, output
-            state = json.loads(manifest.read_text())
-            command = state['steps'][0]['commands'][0]
-            assert state['status'] == 'paused' and command['state'] == 'interrupted', command
+        for option, name, key, codes in (('--execute', 'q', b'q', [2]), ('--resume', 'Ctrl+C', b'\x03', [2]),
+                                         ('--resume', 'q', b'q', [2, 2])):
+            code, output = stop_with_key(env, key, option, str(manifest))
+            assert code == 130, output
+            command = commands()[0]
             assert command['attempts'] == 1, command
-            assert [item['exit_code'] for item in command['interruptions']] == [2] * number, command
             assert Path(command['restore_file']).stat().st_size > 0
-        calls = [json.loads(line) for line in (root / 'calls').read_text().splitlines()]
-        assert ['--restore' in call for call in calls] == [False, True], calls
-        print('[integration] quitting real Hashcat with q paused the campaign, and resume used the checkpoint')
+            if key == b'q':
+                assert '--resume continues this command.' in output, output
+                assert state()['status'] == 'paused' and command['state'] == 'interrupted', command
+            assert [item['exit_code'] for item in command['interruptions']] == codes, command
+            print(f'[integration] {name} stopped real Hashcat, and the campaign kept its checkpoint', flush=True)
+        assert restores() == [False, True, True], restores()
+
+        # f finishes the running attack first, so this one has to be short.
+        (root / 'calls').unlink()
+        (root / 'pot').write_text('seed:' + seed[:60] + '\n')
+        manifest = root / 'finish.json'
+        result = run('--plan', '14', '--output', str(manifest))
+        assert result.returncode == 0, result.stdout + result.stderr
+        code, output = stop_with_key(env, b'f', '--execute', str(manifest))
+        assert code == 130 and '--resume continues this command.' in output, output
+        command = commands()[0]
+        assert state()['status'] == 'paused' and command['state'] == 'interrupted', command
+        assert command['exit_code'] == 5 and Path(command['restore_file']).stat().st_size > 0, command
+        result = run('--resume', str(manifest))
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert state()['status'] == 'completed' and commands()[0]['attempts'] == 1, commands()[0]
+        assert restores()[:2] == [False, True], restores()
+        print('[integration] f finished the attack and paused the campaign, and resume completed it')
 
 
 if __name__ == '__main__':
