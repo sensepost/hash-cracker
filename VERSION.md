@@ -2,16 +2,35 @@
 
 ## Unreleased
 
-### Fixed
+## v6.18.0 - Focused Attacks
 
-- The Bash coverage report measures every script to its end again. Since v6.16.11
-  it left out the last third of `hash-cracker.sh`. `make coverage` now fails when
-  it cannot measure a part. (#157)
+### Added
+
+- `HASHCAT_ARGS` in the configuration passes extra options to every Hashcat attack,
+  for example `HASHCAT_ARGS=(--username -w 3)`. Options in `HASHCAT` were silently
+  ignored; now a warning appears. Campaigns record the options. (#158)
+- `MASK_SPEED` and `MASK_SECONDS` set the speed that job `13` calculates with and
+  the longest time for one mask. The defaults fit a fast hash such as NTLM. (#154)
 
 ### Changed
 
+- Jobs `2`, `3`, `4`, `7`, `9`, and `16` no longer run rule files that add nothing
+  to the other files of the job. This saves 3 to 11% of the rules in jobs `3`, `4`, `7`,
+  `9`, and `16`. With loopback, a repeated file also tried its rules on passwords
+  that were just found; job `9` covers most of those. (#153)
+- Job `12` runs every different rule once, the most frequent ones first. (#153)
 - The CI workflow for lint, tests, and coverage can only read the repository, and
   its jobs stop after 20 minutes. (#164)
+
+### Fixed
+
+- Job `13` respects its time limit. Before, the last mask could have any size: three
+  cracked passwords were enough for a mask that takes years. (#154)
+- The menu and README name the rule file of job `15` correctly:
+  `OneRuleToRuleThemStill`. (#153)
+- The Bash coverage report measures every script to its end again. Since v6.16.11
+  it left out the last third of `hash-cracker.sh`. `make coverage` now fails when
+  it cannot measure a part. (#157)
 
 ## v6.17.1 - Paused Campaigns
 

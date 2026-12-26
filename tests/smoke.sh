@@ -4,7 +4,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REAL_PYTHON3="$(command -v python3)"
 export REAL_PYTHON3
-unset FINGERPRINT_SEGMENT_MAX
+unset FINGERPRINT_SEGMENT_MAX MASK_SPEED MASK_SECONDS
 cd "$REPO_ROOT"
 
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/hash-cracker-smoke.XXXX")"
@@ -1771,9 +1771,9 @@ case "${1:-}" in
         exec "$REAL_PYTHON3" "$@"
         ;;
     *rulegen.py)
-        printf 'generated-from:' >analysis.rule
-        tr '\n' ',' <"$2" >>analysis.rule
-        printf '\n' >>analysis.rule
+        printf 'generated-from:' >analysis-sorted.rule
+        tr '\n' ',' <"$2" >>analysis-sorted.rule
+        printf '\n' >>analysis-sorted.rule
         ;;
     *)
         exec "$REAL_PYTHON3" "$@"
@@ -1919,8 +1919,8 @@ run_case common_substring_helper_failure bash -lc "COMMON_SUBSTR_FAIL=1 ./hash-c
 assert_rc_eq 1
 assert_contains "Common-substring helper preprocessing failed."
 assert_not_contains "Substring processing done"
-if ! grep -Fq '"release": "v6.17.1 \"Paused Campaigns\""' "$PRESET_STATS_EXPORT_PATH"; then
-    fail_with_log "preset stats export missing v6.17.1 release marker" "$PRESET_STATS_EXPORT_PATH"
+if ! grep -Fq '"release": "v6.18.0 \"Focused Attacks\""' "$PRESET_STATS_EXPORT_PATH"; then
+    fail_with_log "preset stats export missing v6.18.0 release marker" "$PRESET_STATS_EXPORT_PATH"
 fi
 
 echo "[smoke] invalid --job selection fails clearly"
@@ -2002,7 +2002,7 @@ import sys
 argv_file, slot1, slot8, mask, tmp = sys.argv[1:]
 args = Path(argv_file).read_bytes().split(b'\0')[:-1]
 expected = [
-    '--bitmap-max=24', '-d', '1', '--hwmon-disable',
+    '--bitmap-max=24', '--hwmon-disable', '-d', '1',
     f'--potfile-path={tmp}/hash-cracker.pot', '-m1000', f'{tmp}/input',
     '-a', '13', '-1', slot1, '-8', slot8, '--increment', '--', mask,
 ]
@@ -2777,7 +2777,7 @@ for argument do
 done
 
 case "${1:-}" in
-    *rulegen.py) printf ':\n' >analysis.rule ;;
+    *rulegen.py) printf ':\n' >analysis-sorted.rule ;;
 esac
 EOF
 chmod +x "$NORMAL_BIN/python3"

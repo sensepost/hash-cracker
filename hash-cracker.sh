@@ -67,7 +67,7 @@ function banner_center_line() {
 }
 
 function release_version_text() {
-    printf '%s' 'v6.17.1 "Paused Campaigns"'
+    printf '%s' 'v6.18.0 "Focused Attacks"'
 }
 
 function release_label_text() {
@@ -119,7 +119,7 @@ function menu_entries() {
 12|PACK rulegen|scripts/processors/12-pack-rule.sh
 13|PACK mask|scripts/processors/13-pack-mask.sh
 14|Fingerprint attack|scripts/processors/14-fingerprint.sh
-15|Directory of word lists plain and then with OneRuleToRuleThemAll|scripts/processors/15-multiple-wordlists.sh
+15|Directory of word lists plain and then with OneRuleToRuleThemStill|scripts/processors/15-multiple-wordlists.sh
 16|Username iteration (only complete NTDS)|scripts/processors/16-usernameaspassword.sh
 17|Markov-chain passwords generator|scripts/processors/17-markov-generator.sh
 18|CeWL wordlist generator|scripts/processors/18-cewl.sh
@@ -696,6 +696,33 @@ function campaign_artifact_args() {
     done < <(campaign_artifact_paths)
 }
 
+# The settings that a plan records, and that must be the same to run it.
+function campaign_settings_args() {
+    local arg
+
+    CAMPAIGN_SETTINGS_ARGS=(
+        --release "$(release_version_text)"
+        --config "$CONFIGFILE"
+        --hashlist "$HASHLIST"
+        --potfile "$POTFILE"
+        --wordlist "$WORDLIST"
+        --wordlist2 "$WORDLIST2"
+        --hashcat "$HASHCAT_BIN"
+        --hashtype "$HASHTYPE"
+        --machine "$MACHINE"
+        --kernel="$KERNEL"
+        --loopback="$LOOPBACK"
+        --hwmon="$HWMON"
+        --showcracked="$SHOWCRACKED"
+        --fingerprint-segment-max "${FINGERPRINT_SEGMENT_MAX-8}"
+        --mask-speed "$MASK_SPEED"
+        --mask-seconds "$MASK_SECONDS"
+    )
+    for arg in "${HASHCAT_ARGS[@]}"; do
+        CAMPAIGN_SETTINGS_ARGS+=("--hashcat-arg=$arg")
+    done
+}
+
 function run_campaign_plan() {
     local source="$1"
     local output="$2"
@@ -775,30 +802,18 @@ function run_campaign_plan() {
     done
 
     campaign_artifact_args
+    campaign_settings_args
     campaign_args=(
         python3 scripts/campaign.py create
         --output "$output"
         --workspace "$CAMPAIGN_WORKSPACE"
         --name "$source"
         --kind "$kind"
-        --release "$(release_version_text)"
         --steps-file "$step_file"
         --commands-file "$command_file"
-        --config "$CONFIGFILE"
-        --hashlist "$HASHLIST"
-        --potfile "$POTFILE"
-        --wordlist "$WORDLIST"
-        --wordlist2 "$WORDLIST2"
-        --hashcat "$HASHCAT_BIN"
-        --hashtype "$HASHTYPE"
-        --machine "$MACHINE"
-        --kernel="$KERNEL"
-        --loopback="$LOOPBACK"
-        --hwmon="$HWMON"
-        --showcracked="$SHOWCRACKED"
-        --fingerprint-segment-max "${FINGERPRINT_SEGMENT_MAX-8}"
+        "${CAMPAIGN_SETTINGS_ARGS[@]}"
+        "${CAMPAIGN_ARTIFACT_ARGS[@]}"
     )
-    campaign_args+=("${CAMPAIGN_ARTIFACT_ARGS[@]}")
     "${campaign_args[@]}"
     rc=$?
     rm -f -- "$step_file" "$command_file"
@@ -844,25 +859,13 @@ function run_campaign_execute() {
         return 1
     fi
     campaign_artifact_args
+    campaign_settings_args
     campaign_args=(
         python3 scripts/campaign.py validate
         --manifest "$manifest"
-        --release "$(release_version_text)"
-        --config "$CONFIGFILE"
-        --hashlist "$HASHLIST"
-        --potfile "$POTFILE"
-        --wordlist "$WORDLIST"
-        --wordlist2 "$WORDLIST2"
-        --hashcat "$HASHCAT_BIN"
-        --hashtype "$HASHTYPE"
-        --machine "$MACHINE"
-        --kernel="$KERNEL"
-        --loopback="$LOOPBACK"
-        --hwmon="$HWMON"
-        --showcracked="$SHOWCRACKED"
-        --fingerprint-segment-max "${FINGERPRINT_SEGMENT_MAX-8}"
+        "${CAMPAIGN_SETTINGS_ARGS[@]}"
+        "${CAMPAIGN_ARTIFACT_ARGS[@]}"
     )
-    campaign_args+=("${CAMPAIGN_ARTIFACT_ARGS[@]}")
     if ! "${campaign_args[@]}"; then
         return 1
     fi
@@ -967,6 +970,47 @@ function run_campaign_execute() {
     done
 }
 
+# Refuse options that hash-cracker sets itself, and modes in which Hashcat ends
+# successfully without cracking.
+function validate_hashcat_args() {
+    local arg
+    local name
+    local option
+
+    for arg in "$@"; do
+        if [ -z "$arg" ]; then
+            status_error "HASHCAT_ARGS contains an empty element."
+            return 1
+        fi
+        name="${arg%%=*}"
+        if [[ "$name" == -*[[:space:]]* ]]; then
+            status_error "HASHCAT_ARGS contains '$arg' as one option. Write options and values separately, for example HASHCAT_ARGS=(--username -w 3)."
+            return 1
+        fi
+        # Hashcat also accepts the start of a long option.
+        for option in --session --restore --restore-file-path --restore-disable \
+            --potfile-path --potfile-disable --hash-type --attack-mode --backend-devices \
+            --benchmark --speed-only --progress-only --keyspace --total-candidates \
+            --left --show --stdout --identify --hash-info --example-hashes \
+            --backend-info --help --version; do
+            if [[ "$name" == -[abdhmHIV]* ]] || [[ "$name" == --* && "$option" == "$name"* ]]; then
+                status_error "HASHCAT_ARGS cannot contain '$arg': it conflicts with the options that hash-cracker uses."
+                return 1
+            fi
+        done
+    done
+}
+
+# Use this after every read of the configuration.
+function check_optional_settings() {
+    if [ -z "${HASHCAT_ARGS[*]}" ]; then
+        HASHCAT_ARGS=()
+    fi
+    validate_hashcat_args "${HASHCAT_ARGS[@]}" || return 1
+    MASK_SPEED=$(normalize_bounded_positive_decimal "${MASK_SPEED-14000000000}" 1000000000000000 MASK_SPEED) || return 1
+    MASK_SECONDS=$(normalize_bounded_positive_decimal "${MASK_SECONDS-1000}" 31536000 MASK_SECONDS) || return 1
+}
+
 function hashcat_base() {
     local -a hashcat_args=()
     local -a processor_args=()
@@ -975,7 +1019,7 @@ function hashcat_base() {
     if [ -n "$KERNEL" ] && [ "$KERNEL" != ' ' ]; then
         hashcat_args+=("$KERNEL")
     fi
-    hashcat_args+=(--bitmap-max=24 -d "$DEVICE")
+    hashcat_args+=(--bitmap-max=24)
     if [ -n "$HWMON" ] && [ "$HWMON" != ' ' ]; then
         hashcat_args+=("$HWMON")
     fi
@@ -984,7 +1028,12 @@ function hashcat_base() {
         '-o /dev/null') hashcat_args+=(-o /dev/null) ;;
         *) hashcat_args+=("$SHOWCRACKED") ;;
     esac
-    hashcat_args+=("--potfile-path=$POTFILE" "-m$HASHTYPE" "$HASHLIST")
+    if [ "${#HASHCAT_ARGS[@]}" -gt 0 ]; then
+        hashcat_args+=("${HASHCAT_ARGS[@]}")
+    fi
+    # An extra option without its value takes the next argument. With -d that is
+    # an error, but with the potfile path Hashcat would silently use another potfile.
+    hashcat_args+=(-d "$DEVICE" "--potfile-path=$POTFILE" "-m$HASHTYPE" "$HASHLIST")
 
     for arg in "$@"; do
         if [ -n "$arg" ] && [ "$arg" != ' ' ]; then
@@ -1105,8 +1154,10 @@ function processor_extract_plaintexts() {
 
 function processor_bootstrap() {
     if [[ "$STATICCONFIG" = true ]]; then
+        HASHCAT_ARGS=()
         # shellcheck source=/dev/null
         source "$CONFIGFILE"
+        check_optional_settings || exit 1
         source scripts/runtime-overrides.sh
     else
         source scripts/selectors/hashtype.sh

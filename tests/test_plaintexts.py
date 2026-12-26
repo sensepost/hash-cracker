@@ -1,5 +1,6 @@
 """Byte-level contract for shared potfile and wordlist decoding."""
 import json
+import math
 import os
 import platform
 import shlex
@@ -333,7 +334,7 @@ class PlaintextProcessorTests(unittest.TestCase):
         self.env["MKPASS_BIN"] = str(markov_helper)
 
         for job, arguments, input_data, calls, expected in (
-            (16, ("--job", "16"), None, 29, b"Administrator\nbackup\n"),
+            (16, ("--job", "16"), None, 21, b"Administrator\nbackup\n"),
             (17, (), "17\np\n2\n6\nn\n0\n", 1, b"blue\nred\n\xc3\xa9\n"),
             (19, ("--job", "19"), None, 10, b"\nSummer\n"),
         ):
@@ -403,7 +404,7 @@ class PlaintextProcessorTests(unittest.TestCase):
             "set -eu\n"
             "for argument do\n"
             "    case \"$argument\" in\n"
-            "        */analysis.rule)\n"
+            "        */analysis-sorted.rule)\n"
             "            ls -ld \"${argument%/*}\" >\"$DIRECTORY_MODE\"\n"
             "            cp \"$argument\" \"$HASHCAT_CAPTURE_DIR/rules\"\n"
             "            ;;\n"
@@ -419,7 +420,7 @@ class PlaintextProcessorTests(unittest.TestCase):
             f"path=$({shlex.quote(shutil.which('mktemp'))} \"$@\") || exit 1\n"
             "if [ -f \"$path\" ]; then\n"
             "    mkdir \"$path.work\"\n"
-            "    ln -s \"$OTHER_FILE\" \"$path.work/analysis.rule\"\n"
+            "    ln -s \"$OTHER_FILE\" \"$path.work/analysis-sorted.rule\"\n"
             "fi\n"
             "printf '%s\\n' \"$path\"\n"
         )
@@ -441,11 +442,11 @@ class PlaintextProcessorTests(unittest.TestCase):
                     planned = self.run_cli("--plan", "12", "--output", str(manifest))
                     self.assertEqual(planned.returncode, 0, planned.stdout + planned.stderr)
                     stale.mkdir(parents=True, mode=0o755)
-                    (stale / "analysis.rule").symlink_to(other)
+                    (stale / "analysis-sorted.rule").symlink_to(other)
                     result = self.run_cli("--execute", str(manifest))
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertEqual(other.read_text(), "keep\n")
-                self.assertEqual((self.capture_dir / "rules").read_bytes(), b":\n:\n")
+                self.assertEqual((self.capture_dir / "rules").read_bytes(), b":\n")
                 self.assertTrue(directory_mode.read_text().startswith("drwx------"))
         self.assertEqual(list(workspace.rglob("*")), [])
         left = [path.name for path in self.tmp_dir.iterdir()]
@@ -504,7 +505,7 @@ class PlaintextProcessorTests(unittest.TestCase):
         self.assertIn("No cracked plaintexts available yet", result.stderr)
         self.assertIn("planned: 2 | completed: 1 | failed: 1", result.stdout)
 
-    def test_pack_rule_job_keeps_rules_from_slow_analysis(self):
+    def test_pack_rule_job_runs_every_different_rule_once(self):
         self.use_enchant_stand_in()
         # An empty queue does not mean that the analysis is finished.
         with (self.root / "modules" / "enchant.py").open("a") as module:
@@ -513,15 +514,54 @@ class PlaintextProcessorTests(unittest.TestCase):
                 "multiprocessing.queues.Queue.empty = lambda queue: True\n"
                 "def slow_check(self, word):\n"
                 "    time.sleep(0.5)\n"
-                "    return True\n"
+                "    return False\n"
                 "Dict.check = slow_check\n"
+                "Dict.suggest = lambda self, word: [word.lower()]\n"
             )
-        self.potfile.write_bytes(b"hash:Password1\nhash:Welcome2\nhash:Summer3\n")
+        self.potfile.write_bytes(
+            b"hash:Password1\nhash:Welcome2\nhash:Summer3\nhash:Winter3\n"
+        )
 
         result = self.run_job(12)
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual((self.capture_dir / "input-1").read_bytes(), b":\n:\n:\n")
+        rules = (self.capture_dir / "input-1").read_text().splitlines()
+        self.assertEqual(rules[0], "c $3", "the most frequent rule comes first")
+        self.assertEqual(sorted(rules), ["c $1", "c $2", "c $3"])
+
+    def test_pack_mask_job_keeps_every_mask_within_the_limit(self):
+        sizes = {"l": 26, "u": 26, "d": 10, "s": 33}
+
+        def masks(passwords, **settings):
+            self.potfile.write_text("".join(f"hash:{word}\n" for word in passwords))
+            self.hashcat_calls.unlink(missing_ok=True)
+            self.env.update(settings)
+            result = self.run_job(13)
+            if result.returncode != 0:
+                self.assertFalse(self.hashcat_calls.exists())
+                return result.stdout
+            return (self.capture_dir / "input-1").read_text().splitlines()
+
+        def seconds(mask, speed=14_000_000_000):
+            return math.prod(sizes[name] for name in mask[1::2]) / speed
+
+        ten = (
+            "Welcome01 Welcome1 Summer2024 Summer24 Winter2023 "
+            "password letmein football dragon123 Autumn2022!"
+        ).split()
+        for passwords in (ten, ["Welcome01", "Rotterdam2023!", "Correct-Horse-9"]):
+            found = masks(passwords)
+            self.assertIn("?u?l?l?l?l?l?l?d?d", found)
+            self.assertLess(max(map(seconds, found)), 1001)
+
+        slower = masks(ten, MASK_SPEED="100000000")
+        self.assertLess(len(slower), len(masks(ten, MASK_SPEED="14000000000")))
+        self.assertLess(max(seconds(mask, 100_000_000) for mask in slower), 1001)
+        shorter = masks(ten, MASK_SECONDS="10")
+        self.assertLess(max(map(seconds, shorter)), 11)
+        self.assertIn(
+            "No mask of the cracked passwords fits in 10 seconds", masks(ten, MASK_SPEED="1")
+        )
 
     def test_exported_potfile_totals_match_a_fresh_recount(self):
         start = b"h1:aaa\nh2:bbb\n"

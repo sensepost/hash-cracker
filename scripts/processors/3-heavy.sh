@@ -16,7 +16,7 @@ fi
 
 # Rules
 source scripts/rules/rules.config
-RULELIST=("$tenKrules" "$fbfull" "$NSAKEYv2" "$fordyv1" "$pantag" "$OUTD" "$techtrip2" "$williamsuper" "$digits3" "$dive" "$robotmyfavorite")
+RULELIST=("$tenKrules" "$fbfull" "$NSAKEYv2" "$fordyv1" "$pantag" "$OUTD" "$techtrip2" "$williamsuper" "$digits3" "$robotmyfavorite")
 
 # Logic
 hashcat_base "$WORDLIST"

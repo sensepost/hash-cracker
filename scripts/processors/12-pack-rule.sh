@@ -28,7 +28,8 @@ elif ! pack_workdir=$(mktemp -d "$(temporary_file_template tmp)"); then
     status_error "Unable to create the PACK rule work directory."
     exit 1
 fi
-pack_rule_path="$pack_workdir/analysis.rule"
+# PACK writes every different rule once to this file, the most frequent ones first.
+pack_rule_path="$pack_workdir/analysis-sorted.rule"
 
 rulegen_path="scripts/extensions/pack/rulegen.py"
 rulegen_absolute_path="$(cd "$(dirname "$rulegen_path")" && pwd)/$(basename "$rulegen_path")"

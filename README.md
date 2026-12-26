@@ -76,7 +76,7 @@ with a real Hashcat on an Apple Silicon host; Intel macOS is not a supported tar
 
 Notes:
 
-- Option `13` uses the bundled PACK scripts and generates masks from the existing potfile.
+- Option `13` uses the bundled PACK scripts and generates masks from the existing potfile. Set `MASK_SPEED` for slow hashes.
 
 ## Configuration
 
@@ -86,13 +86,19 @@ The configuration is sourced as trusted Bash code. Only use a configuration file
 
 The file must live in the repository root and define these settings:
 
-- `HASHCAT` - path to the `hashcat` binary, preferably as a quoted Bash array assignment such as `HASHCAT=("/path with spaces/hashcat")`
+- `HASHCAT` - path to the `hashcat` binary, preferably as a quoted Bash array assignment such as `HASHCAT=("/path with spaces/hashcat")`. Options do not work here; use `HASHCAT_ARGS`
 - `DEVICE` - value passed to `hashcat -d`
 - `HASHTYPE` - hash mode, for example `1000` for NTLM
 - `HASHLIST` - file containing target hashes
 - `POTFILE` - path to the potfile; a normal run creates it when it is missing
 - `WORDLIST` - primary wordlist path
 - `WORDLIST2` - secondary wordlist path used by combinator-style workflows
+
+These settings are optional:
+
+- `HASHCAT_ARGS` - extra options for every Hashcat attack, as a Bash array with options and values as separate elements, for example `HASHCAT_ARGS=(--username -w 3)`. Options that conflict with hash-cracker, such as `--session`, `--potfile-path`, `-m`, and `--speed-only`, are refused. Do not use `--remove` in a campaign: it changes the hashlist, and then a stopped campaign cannot be resumed.
+- `MASK_SPEED` - guesses per second that job `13` calculates with (default `14000000000`, which fits a fast hash such as NTLM). Set it to the speed that Hashcat shows for your hash type; for salted hashes, divide it by the number of salts.
+- `MASK_SECONDS` - the longest time that one mask of job `13` may take at that speed (default `1000`). The job stops adding masks once their total passes the same limit.
 
 Current example:
 
@@ -239,7 +245,7 @@ Campaign manifests record the ordered jobs, resolved Hashcat commands, immutable
 
 Each command stores an `attempt_outcomes` entry for every known logical attempt, with the attempt number, session, start and finish times, outcome, raw exit code, duration, and a SHA-256 reference to the argv vector. The current attempt entry is updated as that attempt pauses or finishes; native pauses are also recorded separately with their attempt and session, so repeated checkpoint resumes remain part of one logical attempt. The digest is SHA-256 over the UTF-8 argv entries joined by NUL bytes; argv values and candidate contents are not copied into each history entry. When a process disappears without a recorded result, the attempt has outcome `unknown`, null exit code and duration, and a detection timestamp. History is not truncated and grows with retries. Older schema 1 and 2 manifests without attempt history remain readable.
 
-New manifests include a private artifact workspace under `<manifest>.state/workspace`; generated processor inputs and interrupted-command state are kept there with restrictive permissions. Manifest-controlled workspace, restore-file, session, and preserved-input paths are rejected if they escape that private state. Older manifests without a workspace retain compatibility only for user-owned generated temporary inputs whose names begin with `hash-cracker-campaign-`; other external preserved-input paths are rejected. Campaign sidecar state is stored beside the manifest under `<manifest>.state`. Planning or executing the same campaign uses an exclusive lock; another owner fails fast. A campaign that another version planned is refused. New manifests reject changed configuration, runtime flags (including `FINGERPRINT_SEGMENT_MAX`), hashlist, wordlist, Hashcat, processor, selector, rule-file contents, or referenced helper artifacts. These content fingerprints do not record native-binary source commits or toolchain provenance. The potfile contents are mutable campaign state, but its canonical target path must remain stable. Appending to or replacing contents at that path is allowed; reductions trigger a safe statistics recount. Campaign sources are built-in presets or non-interactive job IDs: `1`, `9`, `10`, `11`, `12`, `13`, `14`, `16`, and `19`.
+New manifests include a private artifact workspace under `<manifest>.state/workspace`; generated processor inputs and interrupted-command state are kept there with restrictive permissions. Manifest-controlled workspace, restore-file, session, and preserved-input paths are rejected if they escape that private state. Older manifests without a workspace retain compatibility only for user-owned generated temporary inputs whose names begin with `hash-cracker-campaign-`; other external preserved-input paths are rejected. Campaign sidecar state is stored beside the manifest under `<manifest>.state`. Planning or executing the same campaign uses an exclusive lock; another owner fails fast. A campaign that another version planned is refused. New manifests reject changed configuration, runtime flags (including `FINGERPRINT_SEGMENT_MAX`, `HASHCAT_ARGS`, `MASK_SPEED`, and `MASK_SECONDS`), hashlist, wordlist, Hashcat, processor, selector, rule-file contents, or referenced helper artifacts. These content fingerprints do not record native-binary source commits or toolchain provenance. The potfile contents are mutable campaign state, but its canonical target path must remain stable. Appending to or replacing contents at that path is allowed; reductions trigger a safe statistics recount. Campaign sources are built-in presets or non-interactive job IDs: `1`, `9`, `10`, `11`, `12`, `13`, `14`, `16`, and `19`.
 
 Generated inputs are registered with SHA-256 digests before their first command and retained until the entire step completes. Recovery after a crash, a failed command, or an interruption between commands reuses the registered bytes even if the potfile has grown. Missing, changed, or incomplete registered inputs stop recovery with an error. An already-started step without recorded inputs must be replanned rather than silently regenerated.
 
@@ -362,7 +368,7 @@ When the tool starts successfully, it opens an interactive menu with these optio
 12. PACK rulegen
 13. PACK mask
 14. Fingerprint attack
-15. Directory of word lists plain and then with `OneRuleToRuleThemAll`
+15. Directory of word lists plain and then with `OneRuleToRuleThemStill`
 16. Username iteration (only complete NTDS)
 17. Markov-chain passwords generator
 18. CeWL wordlist generator
