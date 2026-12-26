@@ -164,11 +164,6 @@ run_case helper_read_prompt_eof bash -lc "source '$REPO_ROOT/hash-cracker.sh'; e
 assert_rc_eq 0
 assert_contains "Unable to read fixture input."
 
-HELPER_POTFILE="$TMP_DIR/helper-potfile"
-printf 'hash:first\nhash:second\nhash:first\n' >"$HELPER_POTFILE"
-run_case helper_potfile_counts bash -lc "source ./hash-cracker.sh; POTFILE='$HELPER_POTFILE'; [ \"\$(count_potfile_unique_plaintexts)\" = 2 ] && POTFILE='$TMP_DIR/missing-helper-potfile' && [ \"\$(count_potfile_unique_plaintexts)\" = 0 ]"
-assert_rc_eq 0
-
 run_case helper_validate_potfile_success bash -lc "source ./hash-cracker.sh; validate_potfile '$TMP_DIR/hash-cracker.pot'"
 assert_rc_eq 0
 
@@ -212,7 +207,7 @@ assert_rc_eq 0
 run_case helper_unknown_preset_job bash -lc 'source ./hash-cracker.sh; preset_entries() { printf "invalid|Invalid fixture|999\\n"; }; preset_job_supported() { return 0; }; if run_preset_mode invalid; then exit 1; else exit 0; fi'
 assert_rc_eq 0
 
-run_case helper_dynamic_bootstrap bash -lc "source ./hash-cracker.sh; STATICCONFIG=false; printf '1000\\n$TMP_DIR/input\\n' | processor_bootstrap"
+run_case helper_dynamic_bootstrap bash -lc "source ./hash-cracker.sh; printf '1000\\n$TMP_DIR/input\\n' | processor_bootstrap"
 assert_rc_eq 0
 
 HELPER_INTERRUPT_FILE="$TMP_DIR/helper-interrupt"
@@ -468,13 +463,13 @@ run_case helper_missing_markov_helper bash -lc "source '$REPO_ROOT/hash-cracker.
 assert_rc_eq 0
 assert_contains "Option 17 requires Markov helper '$TMP_DIR/missing-markov-helper'."
 
-run_case helper_self_test_hashcat_available bash -lc "source '$REPO_ROOT/hash-cracker.sh'; DRYRUN=''; HASHCAT_BIN=/bin/true; HASHLIST='$TMP_DIR/input'; WORDLIST='$TMP_DIR/wordlist.txt'; WORDLIST2='$TMP_DIR/wordlist2.txt'; MACHINE=Linux; CEWL='$CEWL'; check_job_dependencies() { return 0; }; run_self_test"
+run_case helper_self_test_hashcat_available bash -lc "source '$REPO_ROOT/hash-cracker.sh'; DRYRUN=''; HASHCAT_BIN=/bin/true; HASHTYPE=1000; HASHTYPE_DISPLAY='1000 NTLM'; HASHLIST='$TMP_DIR/input'; WORDLIST='$TMP_DIR/wordlist.txt'; WORDLIST2='$TMP_DIR/wordlist2.txt'; MACHINE=Linux; CEWL='$CEWL'; check_job_dependencies() { return 0; }; run_self_test"
 assert_rc_eq 0
 assert_contains "Self-test passed: all checks succeeded."
-run_case helper_self_test_hashcat_missing bash -lc "source '$REPO_ROOT/hash-cracker.sh'; DRYRUN=''; HASHCAT_BIN='$TMP_DIR/missing-helper-hashcat'; HASHLIST='$TMP_DIR/input'; WORDLIST='$TMP_DIR/wordlist.txt'; WORDLIST2='$TMP_DIR/wordlist2.txt'; MACHINE=Linux; CEWL='$CEWL'; check_job_dependencies() { return 0; }; run_self_test"
+run_case helper_self_test_hashcat_missing bash -lc "source '$REPO_ROOT/hash-cracker.sh'; DRYRUN=''; HASHCAT_BIN='$TMP_DIR/missing-helper-hashcat'; HASHTYPE=1000; HASHTYPE_DISPLAY='1000 NTLM'; HASHLIST='$TMP_DIR/input'; WORDLIST='$TMP_DIR/wordlist.txt'; WORDLIST2='$TMP_DIR/wordlist2.txt'; MACHINE=Linux; CEWL='$CEWL'; check_job_dependencies() { return 0; }; run_self_test"
 assert_rc_eq 1
 assert_contains "HASHCAT executable missing/unusable"
-assert_contains "Self-test failed: 1 issue(s) found."
+assert_contains "Self-test failed: 1 issue(s) found, 0 warning(s)."
 
 DIGIT_CONFIG="$TMP_DIR/digitremover.conf"
 DIGIT_POTFILE="$TMP_DIR/digitremover.pot"
@@ -489,7 +484,7 @@ POTFILE=$DIGIT_POTFILE
 WORDLIST=$TMP_DIR/wordlist.txt
 WORDLIST2=$TMP_DIR/wordlist2.txt
 EOF
-run_case digitremover_potfile_extraction bash -lc "source '$REPO_ROOT/hash-cracker.sh'; STATICCONFIG=true; CONFIGFILE='$DIGIT_CONFIG'; CAPTURE='$DIGIT_CAPTURE'; run_hashcat() { local argument; for argument in \"\$@\"; do if [ -f \"\$argument\" ] && [ \"\$argument\" != \"\$HASHLIST\" ] && [ \"\$argument\" != \"\$POTFILE\" ] && [ ! -f \"\$CAPTURE\" ]; then cat \"\$argument\" >\"\$CAPTURE\"; return 0; fi; done; return 0; }; source '$REPO_ROOT/scripts/processors/19-digitremover.sh'"
+run_case digitremover_potfile_extraction bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$DIGIT_CONFIG'; CAPTURE='$DIGIT_CAPTURE'; run_hashcat() { local argument; for argument in \"\$@\"; do if [ -f \"\$argument\" ] && [ \"\$argument\" != \"\$HASHLIST\" ] && [ \"\$argument\" != \"\$POTFILE\" ] && [ ! -f \"\$CAPTURE\" ]; then cat \"\$argument\" >\"\$CAPTURE\"; return 0; fi; done; return 0; }; source '$REPO_ROOT/scripts/processors/19-digitremover.sh'"
 assert_rc_eq 0
 if ! grep -Fxq 'pass' "$DIGIT_CAPTURE"; then
     fail_with_log "digit-remover did not extract the final potfile field" "$LAST_LOG"
@@ -1919,8 +1914,8 @@ run_case common_substring_helper_failure bash -lc "COMMON_SUBSTR_FAIL=1 ./hash-c
 assert_rc_eq 1
 assert_contains "Common-substring helper preprocessing failed."
 assert_not_contains "Substring processing done"
-if ! grep -Fq '"release": "v6.18.0 \"Focused Attacks\""' "$PRESET_STATS_EXPORT_PATH"; then
-    fail_with_log "preset stats export missing v6.18.0 release marker" "$PRESET_STATS_EXPORT_PATH"
+if ! grep -Fq '"release": "v6.18.1 \"Clear Checks\""' "$PRESET_STATS_EXPORT_PATH"; then
+    fail_with_log "preset stats export missing v6.18.1 release marker" "$PRESET_STATS_EXPORT_PATH"
 fi
 
 echo "[smoke] invalid --job selection fails clearly"
@@ -2432,7 +2427,7 @@ assert_contains "NO!"
 assert_contains "Custom Brute Force Processing Done"
 
 MASK_ARGS_FILE="$TMP_DIR/custom-mask-args.txt"
-run_case processor_21_leading_zero_length bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$CONFIG_PATH'; STATICCONFIG=true; DRYRUN=''; hashcat_base() { printf '%s\\n' \"\$@\" >'$MASK_ARGS_FILE'; }; printf '08\\nn\\n' | source scripts/processors/21-custom-brute-force.sh"
+run_case processor_21_leading_zero_length bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$CONFIG_PATH'; DRYRUN=''; hashcat_base() { printf '%s\\n' \"\$@\" >'$MASK_ARGS_FILE'; }; printf '08\\nn\\n' | source scripts/processors/21-custom-brute-force.sh"
 assert_rc_eq 0
 if ! python3 - "$MASK_ARGS_FILE" <<'PY'; then
 import sys
@@ -2447,107 +2442,39 @@ run_case processor_21_increment bash -lc "printf '21\n2\ny\n0\n' | ./hash-cracke
 assert_rc_eq 0
 assert_contains "--increment"
 
-run_case processor_21_length_eof bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$CONFIG_PATH'; STATICCONFIG=true; DRYRUN=' '; printf '' | source scripts/processors/21-custom-brute-force.sh"
+run_case processor_21_length_eof bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$CONFIG_PATH'; DRYRUN=' '; printf '' | source scripts/processors/21-custom-brute-force.sh"
 assert_rc_eq 1
 assert_contains "Unable to read the brute-force length."
 
-run_case processor_21_increment_eof bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$CONFIG_PATH'; STATICCONFIG=true; DRYRUN=' '; printf '2\n' | source scripts/processors/21-custom-brute-force.sh"
+run_case processor_21_increment_eof bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$CONFIG_PATH'; DRYRUN=' '; printf '2\n' | source scripts/processors/21-custom-brute-force.sh"
 assert_rc_eq 1
 assert_contains "Unable to read the increment choice."
 
-run_case processor_17_rules_eof bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$CONFIG_PATH'; STATICCONFIG=true; DRYRUN=' '; printf 'p\n1\n1\n' | source scripts/processors/17-markov-generator.sh"
+run_case processor_17_rules_eof bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$CONFIG_PATH'; DRYRUN=' '; printf 'p\n1\n1\n' | source scripts/processors/17-markov-generator.sh"
 assert_rc_eq 1
 assert_contains "Unable to read the Markov rules choice."
 
-run_case processor_17_source_eof bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$CONFIG_PATH'; STATICCONFIG=true; DRYRUN=' '; printf '' | source scripts/processors/17-markov-generator.sh"
+run_case processor_17_source_eof bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$CONFIG_PATH'; DRYRUN=' '; printf '' | source scripts/processors/17-markov-generator.sh"
 assert_rc_eq 1
 assert_contains "Unable to read the Markov source choice."
 
-echo "[smoke] dynamic selectors validate and accept interactive input"
-run_case selector_hashtype bash -lc "printf '1000\n' | bash -c 'STATICCONFIG=false; source scripts/selectors/hashtype.sh'"
-assert_rc_eq 0
-assert_contains "Hashtype"
-assert_contains "1000"
-
-run_case selector_hashtype_invalid_format bash -lc "printf 'not-a-number\n1000\n' | bash -c 'STATICCONFIG=false; source scripts/selectors/hashtype.sh'"
-assert_rc_eq 0
-assert_contains "Not a valid hashtype number"
-assert_contains "Hashtype"
-
-run_case selector_hashtype_invalid_value bash -lc "printf '999999\n1000\n' | bash -c 'STATICCONFIG=false; source scripts/selectors/hashtype.sh'"
-assert_rc_eq 0
-assert_contains "Not a valid hashtype number"
-assert_contains "Hashtype"
-
-run_case selector_hashtype_eof bash -lc "printf '' | bash -c 'STATICCONFIG=false; source scripts/selectors/hashtype.sh'"
-assert_rc_eq 1
-assert_contains "Unable to read a hashtype."
-
-run_case selector_hashlist bash -lc "printf '$TMP_DIR/input\n' | bash -c 'STATICCONFIG=false; source scripts/selectors/hashlist.sh'"
-assert_rc_eq 0
-assert_contains "Hashlist $TMP_DIR/input selected."
-
-run_case selector_hashlist_invalid bash -lc "printf '$TMP_DIR/no-input\n$TMP_DIR/input\n' | bash -c 'STATICCONFIG=false; source scripts/selectors/hashlist.sh'"
-assert_rc_eq 0
-assert_contains "File does not exist, try again."
-assert_contains "Hashlist $TMP_DIR/input selected."
-
-run_case selector_hashlist_eof bash -lc "printf '' | bash -c 'STATICCONFIG=false; source scripts/selectors/hashlist.sh'"
-assert_rc_eq 1
-assert_contains "Unable to read a hashlist path."
-
-run_case selector_wordlist bash -lc "printf '$TMP_DIR/wordlist.txt\n' | bash -c 'STATICCONFIG=false; source scripts/selectors/wordlist.sh'"
-assert_rc_eq 0
-assert_contains "Wordlist $TMP_DIR/wordlist.txt selected."
-
-run_case selector_wordlist_invalid bash -lc "printf '$TMP_DIR/no-wordlist\n$TMP_DIR/wordlist.txt\n' | bash -c 'STATICCONFIG=false; source scripts/selectors/wordlist.sh'"
-assert_rc_eq 0
-assert_contains "File does not exist, try again."
-assert_contains "Wordlist $TMP_DIR/wordlist.txt selected."
-
-run_case selector_wordlist_eof bash -lc "printf '' | bash -c 'STATICCONFIG=false; source scripts/selectors/wordlist.sh'"
-assert_rc_eq 1
-assert_contains "Unable to read a wordlist path."
-
-run_case selector_multiple_wordlist_directory bash -lc "printf '$TMP_DIR\n' | bash -c 'START=15; STATICCONFIG=false; source scripts/selectors/multiple-wordlist.sh'"
+echo "[smoke] the wordlist selector validates and accepts interactive input"
+run_case selector_multiple_wordlist_directory bash -lc "printf '$TMP_DIR\n' | bash -c 'START=15; source scripts/selectors/multiple-wordlist.sh'"
 assert_rc_eq 0
 assert_contains "Directory $TMP_DIR selected."
 
-run_case selector_multiple_wordlist_directory_eof bash -lc "printf '' | bash -c 'START=15; STATICCONFIG=false; source scripts/selectors/multiple-wordlist.sh'"
+run_case selector_multiple_wordlist_directory_eof bash -lc "printf '' | bash -c 'START=15; source scripts/selectors/multiple-wordlist.sh'"
 assert_rc_eq 1
 assert_contains "Unable to read a wordlist path."
 
-run_case selector_multiple_wordlist_invalid_directory bash -lc "printf '$TMP_DIR/not-a-directory\n$TMP_DIR\n' | bash -c 'START=15; STATICCONFIG=false; source scripts/selectors/multiple-wordlist.sh'"
+run_case selector_multiple_wordlist_invalid_directory bash -lc "printf '$TMP_DIR/not-a-directory\n$TMP_DIR\n' | bash -c 'START=15; source scripts/selectors/multiple-wordlist.sh'"
 assert_rc_eq 0
 assert_contains "Input must be a non-empty directory or an existing file, try again."
 assert_contains "Directory $TMP_DIR selected."
 
-run_case selector_multiple_wordlist_dynamic bash -lc "printf '$TMP_DIR/wordlist.txt\n$TMP_DIR/wordlist2.txt\n' | bash -c 'START=8; STATICCONFIG=false; source scripts/selectors/multiple-wordlist.sh'"
-assert_rc_eq 0
-assert_contains "Wordlist $TMP_DIR/wordlist.txt selected."
-assert_contains "Wordlist $TMP_DIR/wordlist2.txt selected."
-
-run_case selector_multiple_wordlist_file bash -lc "printf '$TMP_DIR/wordlist.txt\n' | bash -c 'START=15; STATICCONFIG=false; source scripts/selectors/multiple-wordlist.sh'"
+run_case selector_multiple_wordlist_file bash -lc "printf '$TMP_DIR/wordlist.txt\n' | bash -c 'START=15; source scripts/selectors/multiple-wordlist.sh'"
 assert_rc_eq 0
 assert_contains "Wordlist file $TMP_DIR/wordlist.txt selected."
-
-run_case selector_multiple_wordlist_first_invalid bash -lc "printf '$TMP_DIR/not-a-wordlist\n$TMP_DIR/wordlist.txt\n$TMP_DIR/wordlist2.txt\n$TMP_DIR/wordlist2.txt\n' | bash -c 'START=8; STATICCONFIG=false; source scripts/selectors/multiple-wordlist.sh'"
-assert_rc_eq 0
-assert_contains "File does not exist, try again."
-assert_contains "Wordlist $TMP_DIR/wordlist2.txt selected."
-
-run_case selector_multiple_wordlist_second_invalid bash -lc "printf '$TMP_DIR/wordlist.txt\n$TMP_DIR/not-a-wordlist\n$TMP_DIR/wordlist.txt\n$TMP_DIR/wordlist2.txt\n' | bash -c 'START=8; STATICCONFIG=false; source scripts/selectors/multiple-wordlist.sh'"
-assert_rc_eq 0
-assert_contains "File does not exist, try again."
-assert_contains "Wordlist $TMP_DIR/wordlist.txt selected."
-
-run_case selector_multiple_wordlist_first_eof bash -lc "printf '' | bash -c 'START=8; STATICCONFIG=false; source scripts/selectors/multiple-wordlist.sh'"
-assert_rc_eq 1
-assert_contains "Unable to read the first wordlist path."
-
-run_case selector_multiple_wordlist_second_eof bash -lc "printf '$TMP_DIR/wordlist.txt\n' | bash -c 'START=8; STATICCONFIG=false; source scripts/selectors/multiple-wordlist.sh'"
-assert_rc_eq 1
-assert_contains "Unable to read the second wordlist path."
 
 MISSING_STATIC_WORDLIST="$TMP_DIR/missing-static-wordlist"
 cat >"$CONFIG_PATH" <<EOF
@@ -2942,29 +2869,29 @@ POTFILE=$BROKEN_POTFILE
 WORDLIST=$TMP_DIR/wordlist.txt
 WORDLIST2=$TMP_DIR/wordlist2.txt
 EOF
-run_case processor_14_extraction_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; processor_extract_plaintexts() { return 1; }; CONFIGFILE='$CONFIG_PATH'; STATICCONFIG=true; DRYRUN=''; MACHINE=Linux; run_processor 14"
+run_case processor_14_extraction_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; processor_extract_plaintexts() { return 1; }; CONFIGFILE='$CONFIG_PATH'; DRYRUN=''; MACHINE=Linux; run_processor 14"
 assert_rc_eq 1
 assert_contains "Fingerprint plaintext extraction failed."
 
-run_case processor_9_extraction_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; processor_extract_plaintexts() { return 1; }; CONFIGFILE='$CONFIG_PATH'; STATICCONFIG=true; DRYRUN=''; MACHINE=Linux; run_processor 9"
+run_case processor_9_extraction_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; processor_extract_plaintexts() { return 1; }; CONFIGFILE='$CONFIG_PATH'; DRYRUN=''; MACHINE=Linux; run_processor 9"
 assert_rc_eq 1
 assert_contains "Iteration plaintext extraction failed."
-run_case processor_10_extraction_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; processor_extract_plaintexts() { return 1; }; CONFIGFILE='$CONFIG_PATH'; STATICCONFIG=true; DRYRUN=''; MACHINE=Linux; run_processor 10"
+run_case processor_10_extraction_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; processor_extract_plaintexts() { return 1; }; CONFIGFILE='$CONFIG_PATH'; DRYRUN=''; MACHINE=Linux; run_processor 10"
 assert_rc_eq 1
 assert_contains "Prefix/suffix plaintext extraction failed."
-run_case processor_11_extraction_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; processor_extract_plaintexts() { return 1; }; CONFIGFILE='$CONFIG_PATH'; STATICCONFIG=true; DRYRUN=''; MACHINE=Linux; run_processor 11"
+run_case processor_11_extraction_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; processor_extract_plaintexts() { return 1; }; CONFIGFILE='$CONFIG_PATH'; DRYRUN=''; MACHINE=Linux; run_processor 11"
 assert_rc_eq 1
 assert_contains "Common-substring plaintext extraction failed."
-run_case processor_12_extraction_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; processor_extract_plaintexts() { return 1; }; CONFIGFILE='$CONFIG_PATH'; STATICCONFIG=true; DRYRUN=''; MACHINE=Linux; run_processor 12"
+run_case processor_12_extraction_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; processor_extract_plaintexts() { return 1; }; CONFIGFILE='$CONFIG_PATH'; DRYRUN=''; MACHINE=Linux; run_processor 12"
 assert_rc_eq 1
 assert_contains "PACK rule plaintext extraction failed."
-run_case processor_13_extraction_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; processor_extract_plaintexts() { return 1; }; CONFIGFILE='$CONFIG_PATH'; STATICCONFIG=true; DRYRUN=''; MACHINE=Linux; run_processor 13"
+run_case processor_13_extraction_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; processor_extract_plaintexts() { return 1; }; CONFIGFILE='$CONFIG_PATH'; DRYRUN=''; MACHINE=Linux; run_processor 13"
 assert_rc_eq 1
 assert_contains "PACK mask plaintext extraction failed."
-run_case processor_17_extraction_failure bash -lc "printf 'p\n1\n1\n0\n' | (source '$REPO_ROOT/hash-cracker.sh'; processor_extract_plaintexts() { return 1; }; CONFIGFILE='$CONFIG_PATH'; STATICCONFIG=true; DRYRUN=''; MACHINE=Linux; run_processor 17)"
+run_case processor_17_extraction_failure bash -lc "printf 'p\n1\n1\n0\n' | (source '$REPO_ROOT/hash-cracker.sh'; processor_extract_plaintexts() { return 1; }; CONFIGFILE='$CONFIG_PATH'; DRYRUN=''; MACHINE=Linux; run_processor 17)"
 assert_rc_eq 1
 assert_contains "Markov source extraction failed."
-run_case processor_19_extraction_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; processor_extract_plaintexts() { return 1; }; CONFIGFILE='$CONFIG_PATH'; STATICCONFIG=true; DRYRUN=''; MACHINE=Linux; run_processor 19"
+run_case processor_19_extraction_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; processor_extract_plaintexts() { return 1; }; CONFIGFILE='$CONFIG_PATH'; DRYRUN=''; MACHINE=Linux; run_processor 19"
 assert_rc_eq 1
 assert_contains "Unable to decode potfile candidates for digit removal."
 
@@ -2997,7 +2924,7 @@ EOF
 run_case processor_19_missing_potfile_failure bash -lc "./hash-cracker.sh --job 19"
 assert_rc_eq 1
 assert_contains "Potfile is not a regular file: $MISSING_POTFILE"
-run_case processor_19_source_missing_potfile_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$CONFIG_PATH'; STATICCONFIG=true; DRYRUN=''; MACHINE=Linux; run_processor 19"
+run_case processor_19_source_missing_potfile_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$CONFIG_PATH'; DRYRUN=''; MACHINE=Linux; run_processor 19"
 assert_rc_eq 1
 assert_contains "Digit-removal source potfile is missing: $MISSING_POTFILE"
 
@@ -3011,31 +2938,31 @@ assert_contains "Unable to decode potfile candidates for digit removal."
 restore_config
 printf 'hash:password\n' >"$TMP_DIR/hash-cracker.pot"
 PACK_WORKDIR_TMP="$TMP_DIR/pack-workdir"
-run_case processor_12_workdir_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$CONFIG_PATH'; STATICCONFIG=true; DRYRUN=''; dryrun_tempfile() { printf '$PACK_WORKDIR_TMP'; }; mktemp() { return 1; }; source scripts/processors/12-pack-rule.sh"
+run_case processor_12_workdir_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$CONFIG_PATH'; DRYRUN=''; dryrun_tempfile() { printf '$PACK_WORKDIR_TMP'; }; mktemp() { return 1; }; source scripts/processors/12-pack-rule.sh"
 assert_rc_eq 1
 assert_contains "Unable to create the PACK rule work directory."
-run_case processor_12_campaign_workdir_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$CONFIG_PATH'; STATICCONFIG=true; DRYRUN=''; CAMPAIGN_WORKSPACE='$TMP_DIR'; dryrun_tempfile() { printf '$PACK_WORKDIR_TMP'; }; mkdir() { return 1; }; source scripts/processors/12-pack-rule.sh"
+run_case processor_12_campaign_workdir_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$CONFIG_PATH'; DRYRUN=''; CAMPAIGN_WORKSPACE='$TMP_DIR'; dryrun_tempfile() { printf '$PACK_WORKDIR_TMP'; }; mkdir() { return 1; }; source scripts/processors/12-pack-rule.sh"
 assert_rc_eq 1
 assert_contains "Unable to create the PACK rule work directory: $PACK_WORKDIR_TMP.work"
 
 FINGERPRINT_GENERATION_BLOCKER="$TMP_DIR/fingerprint-generation-blocker"
 printf 'not a directory\n' >"$FINGERPRINT_GENERATION_BLOCKER"
-run_case processor_14_generation_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$CONFIG_PATH'; STATICCONFIG=true; DRYRUN=''; dryrun_tempfile() { case \"\$1\" in fingerprint-1) printf '$TMP_DIR/fingerprint-generation-input' ;; *) printf '$FINGERPRINT_GENERATION_BLOCKER/output' ;; esac; }; source scripts/processors/14-fingerprint.sh"
+run_case processor_14_generation_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$CONFIG_PATH'; DRYRUN=''; dryrun_tempfile() { case \"\$1\" in fingerprint-1) printf '$TMP_DIR/fingerprint-generation-input' ;; *) printf '$FINGERPRINT_GENERATION_BLOCKER/output' ;; esac; }; source scripts/processors/14-fingerprint.sh"
 assert_rc_eq 1
 assert_contains "Fingerprint generation failed."
 
 DIGIT_OUTPUT_BLOCKER="$TMP_DIR/digit-output-blocker"
 printf 'not a directory\n' >"$DIGIT_OUTPUT_BLOCKER"
-run_case processor_19_generation_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$CONFIG_PATH'; STATICCONFIG=true; DRYRUN=''; dryrun_tempfile() { printf '$DIGIT_OUTPUT_BLOCKER/output'; }; source scripts/processors/19-digitremover.sh"
+run_case processor_19_generation_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$CONFIG_PATH'; DRYRUN=''; dryrun_tempfile() { printf '$DIGIT_OUTPUT_BLOCKER/output'; }; source scripts/processors/19-digitremover.sh"
 assert_rc_eq 1
 assert_contains "Unable to decode potfile candidates for digit removal."
 
 WRITE_FAILURE_DIR="$TMP_DIR/write-failure"
 mkdir -p "$WRITE_FAILURE_DIR"
-run_case processor_4_write_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$CONFIG_PATH'; STATICCONFIG=true; DRYRUN=''; dryrun_tempfile() { printf '$WRITE_FAILURE_DIR'; }; printf 'Acme\\n' | (source scripts/processors/4-word.sh)"
+run_case processor_4_write_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$CONFIG_PATH'; DRYRUN=''; dryrun_tempfile() { printf '$WRITE_FAILURE_DIR'; }; printf 'Acme\\n' | (source scripts/processors/4-word.sh)"
 assert_rc_eq 1
 assert_contains "Unable to write the custom word input."
-run_case processor_5_write_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$CONFIG_PATH'; STATICCONFIG=true; DRYRUN=''; dryrun_tempfile() { printf '$WRITE_FAILURE_DIR'; }; printf 'Acme\\n' | (source scripts/processors/5-word-bruteforce.sh)"
+run_case processor_5_write_failure bash -lc "source '$REPO_ROOT/hash-cracker.sh'; CONFIGFILE='$CONFIG_PATH'; DRYRUN=''; dryrun_tempfile() { printf '$WRITE_FAILURE_DIR'; }; printf 'Acme\\n' | (source scripts/processors/5-word-bruteforce.sh)"
 assert_rc_eq 1
 assert_contains "Unable to write the custom word input."
 
@@ -3322,32 +3249,63 @@ assert_contains "Unable to append session stats log: $APPEND_LOG_DIRECTORY"
 assert_contains "Session logging"
 assert_contains "unavailable"
 
-echo "[smoke] dependency failure is reported by self-test"
+echo "[smoke] self-test separates optional tools from what a run needs"
 MISSING_COMMON_SUBSTR="$TMP_DIR/missing-common-substr"
-run_case self_test_dependency_failure bash -lc "COMMON_SUBSTR_BIN='$MISSING_COMMON_SUBSTR' ./hash-cracker.sh --self-test --dry-run"
-if [ "$LAST_RC" -ne 0 ] && [ "$LAST_RC" -ne 1 ]; then
-    echo "[FAIL] expected dependency self-test rc to be 0 or 1, got rc=$LAST_RC"
-    cat "$LAST_LOG"
-    exit 1
-fi
-assert_contains "Option 10 requires"
-assert_contains "Self-test failed"
-
-MISSING_CEWL="$TMP_DIR/missing-cewl"
-run_case self_test_cewl_failure bash -lc "CEWL='$MISSING_CEWL' ./hash-cracker.sh --self-test --dry-run"
-if [ "$LAST_RC" -ne 0 ] && [ "$LAST_RC" -ne 1 ]; then
-    echo "[FAIL] expected CeWL dependency self-test rc to be 0 or 1, got rc=$LAST_RC"
-    cat "$LAST_LOG"
-    exit 1
-fi
+run_case self_test_optional_tools env COMMON_SUBSTR_BIN="$MISSING_COMMON_SUBSTR" CEWL="$TMP_DIR/missing-cewl" MKPASS_BIN="$TMP_DIR/missing-mkpass" \
+    ./hash-cracker.sh --self-test --dry-run
+assert_rc_eq 0
+assert_contains "Option 10 requires '$MISSING_COMMON_SUBSTR'."
+assert_contains "Option 10 (Prefix suffix"
+assert_contains "Option 17 requires Markov helper '$TMP_DIR/missing-mkpass'."
 assert_contains "Option 18 requires CeWL executable"
-assert_contains "Self-test failed"
+assert_contains "not available. The other options work without it."
+assert_contains "Self-test passed with 4 warning(s)."
 
-MISSING_MKPASS="$TMP_DIR/missing-mkpass"
-run_case self_test_markov_failure bash -lc "MKPASS_BIN='$MISSING_MKPASS' ./hash-cracker.sh --self-test --dry-run"
+for SELF_TEST_TARGET in '--preset quick-plus' '--job 11' '--job=18'; do
+    # shellcheck disable=SC2086
+    run_case self_test_required_tools env COMMON_SUBSTR_BIN="$MISSING_COMMON_SUBSTR" CEWL="$TMP_DIR/missing-cewl" \
+        ./hash-cracker.sh --self-test --dry-run $SELF_TEST_TARGET
+    assert_rc_eq 1
+    assert_contains "): missing dependency"
+    assert_contains "Self-test failed: 1 issue(s) found, 2 warning(s)."
+done
+run_case self_test_unknown_targets ./hash-cracker.sh --self-test --dry-run --preset nothing --job 42
 assert_rc_eq 1
-assert_contains "Option 17 requires Markov helper '$MISSING_MKPASS'."
-assert_contains "Self-test failed"
+assert_contains "Unknown preset: nothing"
+assert_contains "Unknown job: 42"
+
+for SELF_TEST_HASHTYPE in ntlm 99998; do
+    sed "s/^HASHTYPE=.*/HASHTYPE=$SELF_TEST_HASHTYPE/" "$CONFIG_PATH" >"$TMP_DIR/self-test.conf"
+    run_case self_test_hashtype env HASH_CRACKER_CONFIG="$TMP_DIR/self-test.conf" CEWL="$CEWL" ./hash-cracker.sh --self-test --dry-run
+    if [ "$SELF_TEST_HASHTYPE" = ntlm ]; then
+        assert_rc_eq 1
+        assert_contains "HASHTYPE is not a number: ntlm"
+    else
+        assert_rc_eq 0
+        assert_contains "HASHTYPE 99998 is not in scripts/extensions/hashtypes."
+        assert_contains "Self-test passed with 1 warning(s)."
+    fi
+done
+
+echo "[smoke] a start from another directory stops, and the configuration is not searched in PATH"
+mkdir -p "$TMP_DIR/elsewhere" "$TMP_DIR/path-config" "$TMP_DIR/own-config"
+for ELSEWHERE_FLAG in --help --self-test ''; do
+    run_case start_elsewhere bash -c "cd '$TMP_DIR/elsewhere' && '$REPO_ROOT/hash-cracker.sh' $ELSEWHERE_FLAG"
+    assert_rc_eq 1
+    assert_contains "Start hash-cracker from its own directory"
+    assert_not_contains "No such file or directory"
+done
+if [ -n "$(ls -A "$TMP_DIR/elsewhere")" ]; then
+    fail_with_log "A start from another directory left files there" "$LAST_LOG"
+fi
+ln -s "$REPO_ROOT/hash-cracker.sh" "$REPO_ROOT/scripts" "$TMP_DIR/own-config/"
+cp "$CONFIG_PATH" "$TMP_DIR/own-config/hash-cracker.conf"
+sed "s/^HASHLIST=.*/HASHLIST=from-path/" "$CONFIG_PATH" >"$TMP_DIR/path-config/hash-cracker.conf"
+run_case config_not_from_path env -u HASH_CRACKER_CONFIG PATH="$TMP_DIR/path-config:$PATH" \
+    bash -c "cd '$TMP_DIR/own-config' && ./hash-cracker.sh --self-test --dry-run"
+assert_rc_eq 0
+assert_contains "HASHLIST exists: $TMP_DIR/input"
+assert_not_contains "from-path"
 
 MISSING_PRESET_COMMON="$TMP_DIR/missing-preset-common"
 run_case preset_dependency_failure bash -lc "COMMON_SUBSTR_BIN='$MISSING_PRESET_COMMON' ./hash-cracker.sh --dry-run --preset quick-plus"
@@ -3392,19 +3350,12 @@ WORDLIST2=$TMP_DIR/wordlist2.txt
 EOF
 
 echo "[smoke] self-test mode runs to completion"
-run_case self_test bash -lc "./hash-cracker.sh --self-test --dry-run"
-if [ "$LAST_RC" -ne 0 ] && [ "$LAST_RC" -ne 1 ]; then
-    echo "[FAIL] expected self-test rc to be 0 or 1, got rc=$LAST_RC"
-    cat "$LAST_LOG"
-    exit 1
-fi
+run_case self_test env CEWL="$CEWL" ./hash-cracker.sh --self-test --dry-run
+assert_rc_eq 0
 assert_contains "Self-test: configuration and dependency checks"
+assert_contains "HASHTYPE is known: 1000 NTLM"
 assert_contains "Option 17 (Markov-chain passwords generator): OK"
-if ! grep -Eq "Self-test (passed|failed)" "$LAST_LOG"; then
-    echo "[FAIL] expected self-test summary line"
-    cat "$LAST_LOG"
-    exit 1
-fi
+assert_contains "Self-test passed: all checks succeeded."
 
 echo "[smoke] ctrl+c during a running job does not trigger menu spin"
 CTRL_LOG="$TMP_DIR/ctrlc.log"

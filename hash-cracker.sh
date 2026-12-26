@@ -67,7 +67,7 @@ function banner_center_line() {
 }
 
 function release_version_text() {
-    printf '%s' 'v6.18.0 "Focused Attacks"'
+    printf '%s' 'v6.18.1 "Clear Checks"'
 }
 
 function release_label_text() {
@@ -1153,16 +1153,11 @@ function processor_extract_plaintexts() {
 }
 
 function processor_bootstrap() {
-    if [[ "$STATICCONFIG" = true ]]; then
-        HASHCAT_ARGS=()
-        # shellcheck source=/dev/null
-        source "$CONFIGFILE"
-        check_optional_settings || exit 1
-        source scripts/runtime-overrides.sh
-    else
-        source scripts/selectors/hashtype.sh
-        source scripts/selectors/hashlist.sh
-    fi
+    HASHCAT_ARGS=()
+    # shellcheck source=/dev/null
+    source "$CONFIGFILE"
+    check_optional_settings || exit 1
+    source scripts/runtime-overrides.sh
 }
 
 function processor_cleanup() {
@@ -1180,6 +1175,7 @@ function processor_cleanup() {
 function campaign_path_preserved() {
     local path="$1"
     local preserved
+    local rc
 
     if [ "${CAMPAIGN_MODE:-}" != 'execute' ]; then
         return 1
@@ -1189,14 +1185,20 @@ function campaign_path_preserved() {
             return 0
         fi
     done
-    if python3 scripts/campaign.py path-preserved \
+    python3 scripts/campaign.py path-preserved \
         --manifest "$CAMPAIGN_MANIFEST" \
         --index "$CAMPAIGN_STEP_INDEX" \
         --step-id "$CAMPAIGN_STEP_ID" \
-        --path "$path" >/dev/null 2>&1; then
-        return 0
+        --path "$path" >/dev/null 2>&1
+    rc=$?
+    # Only 3 means that nothing needs the file. After any other failure it may be needed.
+    if [ "$rc" -eq 3 ]; then
+        return 1
     fi
-    return 1
+    if [ "$rc" -ne 0 ]; then
+        status_error "Unable to check whether the campaign needs $path (exit code $rc). Keeping it." >&2
+    fi
+    return 0
 }
 
 function processor_interrupt() {
@@ -1270,14 +1272,6 @@ function count_file_bytes() {
     local path="$1"
     if [ -f "$path" ]; then
         wc -c <"$path" | tr -d '[:space:]'
-    else
-        echo 0
-    fi
-}
-
-function count_potfile_unique_plaintexts() {
-    if [ -f "$POTFILE" ]; then
-        LC_ALL=C awk -F: 'NF {print $NF}' "$POTFILE" | LC_ALL=C sort -u | wc -l | tr -d '[:space:]'
     else
         echo 0
     fi
@@ -2154,10 +2148,26 @@ function refresh_session_stats() {
 
 function run_self_test() {
     local failures=0
+    local warnings=0
+    local required_jobs=",${JOBMODE:-},"
+    local preset_jobs
     local option_id option_text processor
 
     echo
     status_heading "Self-test: configuration and dependency checks"
+
+    if [ -n "${JOBMODE:-}" ] && ! job_text_by_id "$JOBMODE" >/dev/null; then
+        status_bad "Unknown job: $JOBMODE"
+        ((failures = failures + 1))
+    fi
+    if [ -n "${PRESETMODE:-}" ]; then
+        if preset_jobs=$(get_preset_jobs "$PRESETMODE"); then
+            required_jobs="$required_jobs$preset_jobs,"
+        else
+            status_bad "Unknown preset: $PRESETMODE"
+            ((failures = failures + 1))
+        fi
+    fi
 
     echo -e "\nConfiguration paths:"
     if [ -f "$HASHLIST" ]; then
@@ -2184,6 +2194,17 @@ function run_self_test() {
         ((failures = failures + 1))
     fi
 
+    if [[ ! "$HASHTYPE" =~ ^[0-9]+$ ]]; then
+        status_bad "HASHTYPE is not a number: $HASHTYPE"
+        printf '%b    Fix: use the mode number, for example 1000 for NTLM. Find it with --search%b\n' "$COLOR_RED" "$COLOR_RESET"
+        ((failures = failures + 1))
+    elif [ -n "${HASHTYPE_DISPLAY:-}" ]; then
+        status_ok "HASHTYPE is known: $HASHTYPE_DISPLAY"
+    else
+        status_heading "HASHTYPE $HASHTYPE is not in scripts/extensions/hashtypes. Check that Hashcat knows it."
+        ((warnings = warnings + 1))
+    fi
+
     if [ "$DRYRUN" = ' ' ]; then
         status_ok "HASHCAT executable check skipped (dry-run mode)"
     elif [ -x "$HASHCAT_BIN" ] || command -v "$HASHCAT_BIN" >/dev/null 2>&1; then
@@ -2196,22 +2217,29 @@ function run_self_test() {
 
     echo -e "\nJob-specific checks:"
     while IFS='|' read -r option_id option_text processor; do
-        if [ "$option_id" = 23 ]; then
+        if [ "$option_id" = 23 ] && [[ "$required_jobs" != *",23,"* ]]; then
             check_token_mask_dependency true
             continue
         fi
         if check_job_dependencies "$option_id"; then
             status_ok "Option $option_id ($option_text): OK"
-        else
+        elif [[ "$required_jobs" == *",$option_id,"* ]]; then
             status_bad "Option $option_id ($option_text): missing dependency"
             ((failures = failures + 1))
+        else
+            status_heading "Option $option_id ($option_text): not available. The other options work without it."
+            ((warnings = warnings + 1))
         fi
     done < <(menu_entries)
 
     echo
     if [ "$failures" -gt 0 ]; then
-        status_error "Self-test failed: $failures issue(s) found."
+        status_error "Self-test failed: $failures issue(s) found, $warnings warning(s)."
         return 1
+    fi
+    if [ "$warnings" -gt 0 ]; then
+        status_ok "Self-test passed with $warnings warning(s)."
+        return 0
     fi
 
     status_ok "Self-test passed: all checks succeeded."
@@ -2456,6 +2484,10 @@ fi
 
 run_early_list_mode "$@"
 init_colors
+if [ ! -r scripts/parameters.sh ]; then
+    status_error "scripts/parameters.sh is not readable here. Start hash-cracker from its own directory: cd /path/to/hash-cracker && ./hash-cracker.sh"
+    exit 1
+fi
 umask 077
 trap cleanup_session_state EXIT
 source scripts/parameters.sh "$@"

@@ -1,6 +1,7 @@
 """Regression contracts for durable campaign state and numeric retention."""
 import argparse
 import contextlib
+import fcntl
 import io
 import json
 import os
@@ -436,6 +437,13 @@ class RecoveryTests(unittest.TestCase):
         ready.write_text('busy\n')
         self.assertIn('No process is working on this campaign.', status())
         ready.write_text('acquired\n')
+        # After a crash, another program can have the process number of the owner.
+        self.assertIn('No process is working on this campaign.', status())
+        (state / 'campaign.lock').touch()
+        self.assertIn('No process is working on this campaign.', status())
+        lock = (state / 'campaign.lock').open()
+        self.addCleanup(lock.close)
+        fcntl.flock(lock, fcntl.LOCK_EX)
         self.assertIn(f'Process {os.getpid()} is working on this campaign now.', status())
         self.assertIn(f"command 1: running since {command['started_at']}, no checkpoint\n", status())
         Path(command['restore_file']).write_text('checkpoint')

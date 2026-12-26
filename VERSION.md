@@ -2,11 +2,32 @@
 
 ## Unreleased
 
+## v6.18.1 - Clear Checks
+
+### Fixed
+
+- `--self-test` gives a warning, not an error, for a missing optional tool. With
+  `--preset` or `--job`, the tools for those jobs are required. A `HASHTYPE` that is not a
+  number is now an error. (#163)
+- A start from another directory stops with a clear message. Before, it showed a menu in
+  which every job failed. (#161)
+- `hash-cracker.conf` always comes from the current directory. Bash took a file with that
+  name from a directory in `PATH` first. (#161)
+- When the check of a saved campaign file fails, the file stays. Before, it was deleted, and
+  the campaign could not continue. (#162)
+- After a crash, `--campaign-status` no longer names an unrelated process as the owner of the
+  campaign. (#162)
+
 ### Changed
 
 - CI now also tests against a real Hashcat: every week, and for each pull request that
   changes the scripts. The test covers the `q`, `f`, and Ctrl+C keys. (#160)
 - CI restarts the Mac tests by itself when GitHub had no Mac runner. (#165)
+
+### Removed
+
+- The interactive questions for the hash type, hashlist, and first wordlist, which nobody
+  could reach since v4.3. (#167)
 
 ## v6.18.0 - Focused Attacks
 
