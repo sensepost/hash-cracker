@@ -1,6 +1,7 @@
 """Execute campaigns with controlled crashes, native stops and mutable pots."""
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -136,7 +137,7 @@ class CampaignExecutionTests(unittest.TestCase):
     def check_stop_resume(self, stop, expected_rc, resumable):
         self.env['FIXTURE_STOP'] = stop
         self.plan()
-        self.status('| status: planned | steps: 0/1 completed', 'commands: 0/17',
+        self.status('| status: planned | steps: 0/1 completed', 'commands: 0/15',
                     f'Start it with: ./hash-cracker.sh --execute {self.manifest}')
         result = self.run_cli('--execute', self.manifest)
         self.assertEqual(result.returncode, expected_rc, result.stdout + result.stderr)
@@ -147,7 +148,7 @@ class CampaignExecutionTests(unittest.TestCase):
             state, details = 'paused', f'command 2: interrupted (exit {stop}), checkpoint available'
         else:
             state, details = 'failed', f'command 2: failed (exit {stop[-1]})'
-        output = self.status(f'| status: {state} | steps: 0/1 completed', 'commands: 1/17', details,
+        output = self.status(f'| status: {state} | steps: 0/1 completed', 'commands: 1/15', details,
                              'No process is working on this campaign.',
                              f'Continue it with: ./hash-cracker.sh --resume {self.manifest}')
         self.assertEqual(', no checkpoint' in output, stop == 'kill')
@@ -191,7 +192,7 @@ class CampaignExecutionTests(unittest.TestCase):
             self.assertEqual(outcomes[1]['outcome'], 'completed')
             self.assertEqual(outcomes[1]['exit_code'], 1)
             self.assertNotEqual(outcomes[0]['session'], outcomes[1]['session'])
-        output = self.status('| status: completed | steps: 1/1 completed', 'commands: 17/17',
+        output = self.status('| status: completed | steps: 1/1 completed', 'commands: 15/15',
                              'All steps are completed.')
         self.assertNotIn('command 2:', output)
         self.assertEqual(completed['state'], 'completed')
@@ -512,6 +513,72 @@ os.execv({sys.executable!r}, [{sys.executable!r}, *args])
                 step = json.loads(manifest.read_text())['steps'][0]
                 self.assertEqual(step['state'], 'completed')
                 self.assertEqual(len(self.calls()), 1)
+
+    def configure(self, line):
+        with (self.root / 'config').open('a') as stream:
+            stream.write(f'\n{line}\n')
+
+    def test_extra_hashcat_options_reach_every_attack(self):
+        self.configure('HASHCAT_ARGS=(--username -w "${FIXTURE_PROFILE-3}" "--outfile=/a b/found")')
+        self.env['HASHCAT_ARGS'] = '--from-environment'
+        options = ['--username', '-w', '3', '--outfile=/a b/found']
+
+        result = self.run_cli('--dry-run', '--job', 14)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        preview = ' --username -w 3 --outfile=/a\\ b/found '
+        self.assertIn(f'Extra Hashcat options:{preview.rstrip()}\n', result.stdout)
+        self.assertRegex(result.stdout, r'\[DRY-RUN\] .*' + re.escape(preview))
+        result = self.run_cli('--job', 14)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        self.plan()
+        self.env['FIXTURE_PROFILE'] = '4'
+        result = self.run_cli('--execute', self.manifest)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn('campaign runtime changed for hashcat_args', result.stderr)
+        self.assertEqual(len(self.calls()), 1)
+        del self.env['FIXTURE_PROFILE']
+        result = self.run_cli('--execute', self.manifest)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        self.assertEqual(len(self.calls()), 16)
+        for call in self.calls():
+            start = call['args'].index('--username')
+            self.assertEqual(call['args'][start:start + 4], options)
+            self.assertNotIn('--from-environment', call['args'])
+
+    def test_configuration_mistakes_are_explained(self):
+        conflict = 'it conflicts with the options that hash-cracker uses'
+        separate = 'Write options and values separately'
+        for line, expected_rc, message in (
+                ('HASHCAT_ARGS=(-w 3 --session=mine)', 1, conflict),
+                ('HASHCAT_ARGS=(--potfile-d)', 1, conflict),
+                ('HASHCAT_ARGS=(-m 0)', 1, conflict),
+                ('HASHCAT_ARGS=(--show)', 1, conflict),
+                ('HASHCAT_ARGS=(--speed-only)', 1, conflict),
+                ('HASHCAT_ARGS=(--username "")', 1, 'HASHCAT_ARGS contains an empty element'),
+                ('HASHCAT_ARGS="--username -w 3"', 1, separate),
+                ('MASK_SPEED=0', 1, 'MASK_SPEED must be a decimal integer from 1 to'),
+                ('MASK_SECONDS=1h', 1, 'MASK_SECONDS must be a decimal integer from 1 to'),
+                # Every job reads the configuration again.
+                ('MASK_SPEED=0100\nMASK_SECONDS=08', 0, 'at most 8 seconds at 100 guesses per second'),
+                ('HASHCAT_ARGS=""', 0, 'Dry-run enabled'),
+                ('HASHCAT_ARGS+=(--username)', 0, ' --username -d 1 '),
+                ('HASHCAT_ARGS=(--status --status-timer=60 -O)', 0, ' --status --status-timer=60 -O -d 1 '),
+                ('HASHCAT+=(--username)', 0, 'use HASHCAT_ARGS for extra Hashcat options')):
+            with self.subTest(line):
+                config = (self.root / 'config').read_text()
+                self.configure(line)
+                result = self.run_cli('--dry-run', '--job', 13)
+                (self.root / 'config').write_text(config)
+                output = result.stdout + result.stderr
+                self.assertEqual(result.returncode, expected_rc, output)
+                self.assertIn(message, output)
+                commands = [text for text in output.splitlines() if '[DRY-RUN] /' in text]
+                self.assertEqual(len(commands), 1 - expected_rc, output)
+                for command in commands:
+                    self.assertNotIn("''", command)
+                    self.assertLessEqual(command.count('--username'), 1)
 
     @unittest.skipIf(os.geteuid() == 0, 'root ignores directory permissions')
     def test_resume_deletes_files_that_a_completed_step_left(self):

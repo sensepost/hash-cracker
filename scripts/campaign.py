@@ -22,6 +22,8 @@ SCHEMA_VERSION = "2"
 LEGACY_SCHEMA_VERSION = "1"
 SAFE_COMPONENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 FINGERPRINT_SEGMENT_MAX = 64
+# Settings that finished campaigns of older versions did not record.
+ADDED_RUNTIME = ("fingerprint_segment_max", "hashcat_args", "mask_speed", "mask_seconds")
 LEGACY_TEMPFILE_PREFIX = "hash-cracker-campaign-"
 # Hashcat stopped early: quit, checkpoint, runtime limit, or finish.
 RESUMABLE_EXIT_CODES = (2, 3, 4, 5)
@@ -530,6 +532,9 @@ def runtime_metadata(args: argparse.Namespace) -> dict:
         "loopback": args.loopback,
         "hwmon": args.hwmon,
         "showcracked": args.showcracked,
+        "hashcat_args": args.hashcat_arg,
+        "mask_speed": args.mask_speed,
+        "mask_seconds": args.mask_seconds,
     }
     fingerprint_segment_max = getattr(args, "fingerprint_segment_max", None)
     if fingerprint_segment_max is not None:
@@ -730,7 +735,7 @@ def validate_manifest(args: argparse.Namespace) -> None:
             )
     expected_runtime = manifest.get("runtime", {})
     for name, current_value in runtime_metadata(args).items():
-        if name == "fingerprint_segment_max" and name not in expected_runtime:
+        if name in ADDED_RUNTIME and name not in expected_runtime:
             continue
         expected_value = expected_runtime.get(name)
         if name == "fingerprint_segment_max":
@@ -1507,6 +1512,9 @@ def parser() -> argparse.ArgumentParser:
     create.add_argument("--hwmon", required=True)
     create.add_argument("--showcracked", required=True)
     create.add_argument("--fingerprint-segment-max")
+    create.add_argument("--mask-speed", required=True)
+    create.add_argument("--mask-seconds", required=True)
+    create.add_argument("--hashcat-arg", action="append", default=[])
     create.add_argument("--artifact", action="append", default=[])
     create.set_defaults(handler=create_manifest)
 
@@ -1526,6 +1534,9 @@ def parser() -> argparse.ArgumentParser:
     validate.add_argument("--hwmon", required=True)
     validate.add_argument("--showcracked", required=True)
     validate.add_argument("--fingerprint-segment-max")
+    validate.add_argument("--mask-speed", required=True)
+    validate.add_argument("--mask-seconds", required=True)
+    validate.add_argument("--hashcat-arg", action="append", default=[])
     validate.add_argument("--artifact", action="append", default=[])
     validate.set_defaults(handler=validate_manifest)
 

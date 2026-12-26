@@ -41,9 +41,9 @@ elif [ "$1" == '-m' ] || [ "$1" == '--module-info' ]; then
     echo "10. Prefix suffix: Will take the already cracked hashes, take the prefix and suffix and put them together in variations"
     echo "11. Common substring: Will take the common substrings out of the already cracked hashes and create new variations"
     echo "12. PACK rulegen will take the already cracked plaintext passwords and create a new rule, the rule is then used with the wordlist of your choise. Requires pyenchant (python3 -m pip install pyenchant==3.3.0)"
-    echo "13. PACK maskgen will craft pattern-based mask attacks."
+    echo "13. PACK maskgen will craft pattern-based mask attacks. Set MASK_SPEED to your guesses per second (default 14000000000) and MASK_SECONDS to the longest time for one mask (default 1000)."
     echo "14. Fingerprint attack, disassembling cracked plaintext passwords into fragments. Set FINGERPRINT_SEGMENT_MAX to a decimal value from 1 to 64 (default 8)."
-    echo "15. Takes all wordlists in a folder, for example the 'wordlists'. Goes thru them plaintext and then again with OneRuleToRuleThemAll."
+    echo "15. Takes all wordlists in a folder, for example the 'wordlists'. Goes thru them plaintext and then again with OneRuleToRuleThemStill."
     echo "16. Usernames will be stripped out the NTDS dump you provide and used as input list for cracking hashes."
     echo "17. Markov-chain password generator will generate new password sets based on Time-Space Tradeoff - https://www.cs.cornell.edu/~shmat/shmat_ccs05pwd.pdf"
     echo "18. Custom Word List Generator - CeWL - Spiders a given URL and creates a custom wordlist."
@@ -318,6 +318,8 @@ if [ ! -f "$CONFIGFILE" ]; then
     exit 1
 fi
 
+# Only the configuration sets this array, never the environment.
+HASHCAT_ARGS=()
 # shellcheck source=/dev/null
 source "$CONFIGFILE"
 
@@ -332,6 +334,11 @@ for REQUIRED_CONFIG_VAR in "${REQUIRED_CONFIG_VARS[@]}"; do
         exit 1
     fi
 done
+
+if [ "${#HASHCAT[@]}" -gt 1 ]; then
+    status_bad "HASHCAT contains more than a path. The rest is ignored; use HASHCAT_ARGS for extra Hashcat options."
+fi
+check_optional_settings || exit 1
 
 # Use a single execution wrapper for every hashcat invocation in processors.
 # Processors call "$HASHCAT ...", so we point HASHCAT to this function name.
@@ -536,6 +543,10 @@ if [ "$SHOWCRACKED" = ' ' ]; then
     SHOWCRACKED='-o /dev/null'
 else
     status_ok "STDOUT cracked hashes enabled"
+fi
+
+if [ "${#HASHCAT_ARGS[@]}" -gt 0 ]; then
+    status_ok "Extra Hashcat options:$(printf ' %q' "${HASHCAT_ARGS[@]}")"
 fi
 
 if [ "$DRYRUN" = ' ' ]; then

@@ -6,7 +6,7 @@ processor_bootstrap
 
 # Rules
 source scripts/rules/rules.config
-RULELIST=("$tenKrules" "$NSAKEYv2" "$fordyv1" "$pantag" "$OUTD" "$techtrip2" "$williamsuper" "$digits3" "$dive")
+RULELIST=("$tenKrules" "$NSAKEYv2" "$fordyv1" "$pantag" "$OUTD" "$techtrip2" "$williamsuper" "$digits3")
 
 # Temporary Files
 tmp=$(dryrun_tempfile word)

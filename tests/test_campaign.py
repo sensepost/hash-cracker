@@ -85,6 +85,9 @@ class CampaignContractTests(unittest.TestCase):
             hwmon=" ",
             showcracked=" ",
             fingerprint_segment_max="8",
+            mask_speed="14000000000",
+            mask_seconds="1000",
+            hashcat_arg=["--username", "-w", "3"],
             artifact=[str(self.artifact)],
         )
 
@@ -203,11 +206,29 @@ class CampaignContractTests(unittest.TestCase):
         with self.assertRaisesRegex(campaign.CampaignError, "invalid potfile identity"):
             campaign.validate_manifest(args)
 
-    def test_validation_allows_legacy_missing_fingerprint_setting(self) -> None:
+    def test_validation_rejects_changed_job_settings(self) -> None:
+        campaign.create_manifest(self.create_args())
+        for option, value, name in (
+            ("mask_speed", "100000", "mask_speed"),
+            ("mask_seconds", "60", "mask_seconds"),
+            ("hashcat_arg", [], "hashcat_args"),
+        ):
+            with self.subTest(option=option):
+                args = self.create_args()
+                setattr(args, option, value)
+                with self.assertRaisesRegex(
+                    campaign.CampaignError, f"runtime changed for {name}"
+                ):
+                    campaign.validate_manifest(
+                        argparse.Namespace(**vars(args), manifest=str(self.manifest))
+                    )
+
+    def test_validation_allows_legacy_missing_settings(self) -> None:
         args = self.create_args()
         campaign.create_manifest(args)
         manifest = json.loads(self.manifest.read_text(encoding="utf-8"))
-        del manifest["runtime"]["fingerprint_segment_max"]
+        for name in ("fingerprint_segment_max", "hashcat_args", "mask_speed", "mask_seconds"):
+            del manifest["runtime"][name]
         self.manifest.write_text(json.dumps(manifest), encoding="utf-8")
 
         campaign.validate_manifest(

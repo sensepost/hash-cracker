@@ -16,11 +16,10 @@ fi
 
 # Rules
 source scripts/rules/rules.config
-RULELIST=("$rockyou30000" "$ORTRTS" "$OUTD" "$passwordpro" "$d3ad0ne" "$d3adhob0" "$generated2" "$toprules2020" "$digits1" "$digits2" "$hob064" "$leetspeak" "$toggles1" "$toggles2")
+RULELIST=("$rockyou30000" "$ORTRTS" "$OUTD" "$passwordpro" "$d3ad0ne" "$d3adhob0" "$generated2" "$toprules2020" "$digits1" "$digits2" "$hob064" "$leetspeak" "$toggles2")
 
-# Logic
+# Logic (toggles2 contains all rules of toggles1)
 for RULE in "${RULELIST[@]}"; do
-    hashcat_base "$WORDLIST" -r "$toggles1" -r "$RULE" "$LOOPBACK"
     hashcat_base "$WORDLIST" -r "$toggles2" -r "$RULE" "$LOOPBACK"
 done
 echo -e "\nToggle processing done\n"
