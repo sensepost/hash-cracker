@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+
+- CI now also tests against a real Hashcat: every week, and for each pull request that
+  changes the scripts. The test covers the `q`, `f`, and Ctrl+C keys. (#160)
+- CI restarts the Mac tests by itself when GitHub had no Mac runner. (#165)
+
 ## v6.18.0 - Focused Attacks
 
 ### Added
