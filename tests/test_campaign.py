@@ -521,10 +521,59 @@ class CampaignContractTests(unittest.TestCase):
         )
 
         self.artifact.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
-        with self.assertRaisesRegex(campaign.CampaignError, "campaign artifact changed"):
+        with self.assertRaisesRegex(
+            campaign.CampaignError, "campaign artifact changed: .*; undo .* or create a new plan"
+        ):
             campaign.validate_manifest(
                 argparse.Namespace(**vars(args), manifest=str(self.manifest))
             )
+
+    def test_validation_names_new_and_missing_artifacts(self) -> None:
+        args = self.create_args()
+        campaign.create_manifest(args)
+        old = str(self.artifact.resolve())
+        new = [str((self.root / f"new-{number}").resolve()) for number in range(5)]
+        args.artifact = new
+        with self.assertRaises(campaign.CampaignError) as caught:
+            campaign.validate_manifest(
+                argparse.Namespace(**vars(args), manifest=str(self.manifest))
+            )
+        self.assertIn(f"(new: {', '.join(new[:3])} and 2 more; missing: {old})", str(caught.exception))
+
+    def test_advice_needs_two_different_released_versions(self) -> None:
+        args = self.create_args()
+        args.release = 'v6.9.0 "Old"'
+        campaign.create_manifest(args)
+        manifest = json.loads(self.manifest.read_text(encoding="utf-8"))
+
+        self.assertIn(
+            "planned by v6.9.0", campaign.other_release_advice(manifest, 'v6.10.0 "New"')
+        )
+        self.assertEqual(campaign.other_release_advice(manifest, 'v6.9.0 "Renamed"'), "")
+        self.assertEqual(campaign.other_release_advice(manifest, "unknown"), "")
+        for release in (None, "", "main; true"):
+            changed = dict(manifest, release=release)
+            self.assertEqual(campaign.other_release_advice(changed, 'v6.10.0 "New"'), "")
+
+    def test_finished_campaign_ignores_programs_but_not_inputs(self) -> None:
+        args = self.create_args()
+        args.release = 'v6.9.0 "Old"'
+        campaign.create_manifest(args)
+        args.release = 'v6.10.0 "New"'
+        args = argparse.Namespace(**vars(args), manifest=str(self.manifest))
+        with self.assertRaisesRegex(campaign.CampaignError, "git checkout v6.9.0"):
+            campaign.validate_manifest(args)
+
+        manifest = json.loads(self.manifest.read_text(encoding="utf-8"))
+        manifest["steps"][0]["state"] = "completed"
+        manifest["steps"][0]["commands"][0]["state"] = "completed"
+        self.manifest.write_text(json.dumps(manifest), encoding="utf-8")
+        self.artifact.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+        campaign.validate_manifest(args)
+
+        self.wordlist.write_text("changed\n", encoding="utf-8")
+        with self.assertRaisesRegex(campaign.CampaignError, "input changed for wordlist"):
+            campaign.validate_manifest(args)
 
     def test_validation_rejects_changed_configuration(self) -> None:
         args = self.create_args()
@@ -584,14 +633,17 @@ class CampaignContractTests(unittest.TestCase):
 
     def test_validation_allows_legacy_manifest_without_artifacts(self) -> None:
         args = self.create_args()
+        args.release = 'v6.9.0 "Old"'
         campaign.create_manifest(args)
         manifest = json.loads(self.manifest.read_text(encoding="utf-8"))
         del manifest["artifacts"]
         self.manifest.write_text(json.dumps(manifest), encoding="utf-8")
 
-        campaign.validate_manifest(
-            argparse.Namespace(**vars(args), manifest=str(self.manifest))
-        )
+        args = argparse.Namespace(**vars(args), manifest=str(self.manifest))
+        campaign.validate_manifest(args)
+        args.release = 'v6.10.0 "New"'
+        with self.assertRaisesRegex(campaign.CampaignError, "only that version can run it"):
+            campaign.validate_manifest(args)
 
     def test_command_record_allows_only_campaign_generated_flags_to_differ(self) -> None:
         args = self.create_args()

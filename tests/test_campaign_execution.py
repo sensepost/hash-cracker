@@ -37,11 +37,11 @@ if stop == 'lock-workspace':
     pathlib.Path(next(iter(inputs))).parent.chmod(0o500)
 if len(prior) == 1:
     if stop == 'kill': os.kill(os.getppid(), signal.SIGKILL)
-    if stop in ('3', '4', '2', '7', 'no-restore'):
-        if stop in ('3', '4'):
-            restore = next(arg.split('=', 1)[1] for arg in sys.argv if arg.startswith('--restore-file-path='))
-            pathlib.Path(restore).write_text('checkpoint')
-        sys.exit(3 if stop == 'no-restore' else int(stop))
+    if stop in ('2', '3', '4', '5'):
+        restore = next(arg.split('=', 1)[1] for arg in sys.argv if arg.startswith('--restore-file-path='))
+        pathlib.Path(restore).write_text('checkpoint')
+        sys.exit(int(stop))
+    if stop.startswith('no-restore-'): sys.exit(int(stop[-1]))
 sys.exit(1)
 '''
 
@@ -140,12 +140,13 @@ class CampaignExecutionTests(unittest.TestCase):
                     f'Start it with: ./hash-cracker.sh --execute {self.manifest}')
         result = self.run_cli('--execute', self.manifest)
         self.assertEqual(result.returncode, expected_rc, result.stdout + result.stderr)
+        self.assertEqual('--resume continues this command.' in result.stdout, resumable)
         if stop == 'kill':
             state, details = 'failed', 'command 2: stopped without a result, started '
         elif resumable:
             state, details = 'paused', f'command 2: interrupted (exit {stop}), checkpoint available'
         else:
-            state, details = 'failed', f"command 2: failed (exit {stop if stop != 'no-restore' else 3})"
+            state, details = 'failed', f'command 2: failed (exit {stop[-1]})'
         output = self.status(f'| status: {state} | steps: 0/1 completed', 'commands: 1/17', details,
                              'No process is working on this campaign.',
                              f'Continue it with: ./hash-cracker.sh --resume {self.manifest}')
@@ -186,7 +187,7 @@ class CampaignExecutionTests(unittest.TestCase):
             outcomes = completed['commands'][1]['attempt_outcomes']
             self.assertEqual(len(outcomes), 2)
             self.assertEqual(outcomes[0]['outcome'], 'failed')
-            self.assertEqual(outcomes[0]['exit_code'], int(stop if stop != 'no-restore' else '3'))
+            self.assertEqual(outcomes[0]['exit_code'], int(stop[-1]))
             self.assertEqual(outcomes[1]['outcome'], 'completed')
             self.assertEqual(outcomes[1]['exit_code'], 1)
             self.assertNotEqual(outcomes[0]['session'], outcomes[1]['session'])
@@ -203,11 +204,86 @@ class CampaignExecutionTests(unittest.TestCase):
     def test_runtime_stop_and_resume(self):
         self.check_stop_resume('4', 130, True)
 
-    def test_abort_retries_without_restore(self):
-        self.check_stop_resume('2', 2, False)
+    def test_quit_and_resume(self):
+        self.check_stop_resume('2', 130, True)
+
+    def test_finish_and_resume(self):
+        self.check_stop_resume('5', 130, True)
+
+    def test_quit_without_restore_fails_and_retries(self):
+        self.check_stop_resume('no-restore-2', 2, False)
 
     def test_checkpoint_without_restore_fails_and_retries(self):
-        self.check_stop_resume('no-restore', 3, False)
+        self.check_stop_resume('no-restore-3', 3, False)
+
+    def test_finish_without_restore_fails_and_retries(self):
+        self.check_stop_resume('no-restore-5', 5, False)
+
+    def test_tools_that_campaigns_do_not_use_may_change(self):
+        tools = self.root / 'tools'
+        tools.mkdir()
+        self.env['PATH'] = f"{tools}{os.pathsep}{self.env['PATH']}"
+        self.env['MKPASS_BIN'] = str(tools / 'mkpass')
+        self.env.pop('CEWL', None)
+        self.env['COMMON_SUBSTR_BIN'] = str(tools / 'common-substr')
+        self.env['FIXTURE_STOP'] = '3'
+        self.plan()
+        for name in ('cewl', 'mkpass'):
+            (tools / name).write_text('#!/bin/sh\n')
+            (tools / name).chmod(0o700)
+        result = self.run_cli('--execute', self.manifest)
+        self.assertEqual(result.returncode, 130, result.stdout + result.stderr)
+
+        helper = tools / 'common-substr'
+        helper.write_text('#!/bin/sh\n')
+        result = self.run_cli('--resume', self.manifest)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn(f'campaign artifact set changed (new: {helper.resolve()}); '
+                      'undo this change or create a new plan', result.stderr)
+        self.assertEqual(len(self.calls()), 2)
+
+        for path in tools.iterdir():
+            path.unlink()
+        result = self.run_cli('--resume', self.manifest)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_campaign_of_another_release_names_that_release(self):
+        advice = ('This campaign was planned by v6.0.1, and only that version can run it. '
+                  'You are using v')
+        switch = 'Create a new plan, or switch back with: git checkout v6.0.1\n'
+        self.env['FIXTURE_STOP'] = '3'
+        self.plan()
+
+        def make_old():
+            manifest = json.loads(self.manifest.read_text())
+            manifest['release'] = 'v6.0.1 "Old Release"'
+            self.manifest.write_text(json.dumps(manifest))
+            return self.manifest.read_bytes()
+
+        planned = self.manifest.read_bytes()
+        make_old()
+        self.status(advice, f'{switch}Start it with: ./hash-cracker.sh --execute {self.manifest}')
+        self.manifest.write_bytes(planned)
+        self.assertNotIn('git checkout', self.status())
+
+        result = self.run_cli('--execute', self.manifest)
+        self.assertEqual(result.returncode, 130, result.stdout + result.stderr)
+        paused = self.manifest.read_bytes()
+        old = make_old()
+        self.status(advice, f'{switch}Continue it with: ./hash-cracker.sh --resume {self.manifest}')
+        result = self.run_cli('--resume', self.manifest)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn(advice, result.stderr)
+        self.assertIn(switch, result.stderr)
+        self.assertEqual(self.manifest.read_bytes(), old)
+        self.assertEqual(len(self.calls()), 2)
+
+        # The release that made the plan continues where it stopped.
+        self.manifest.write_bytes(paused)
+        result = self.run_cli('--resume', self.manifest)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('--restore', self.calls()[2]['args'])
+        self.assertNotIn('git checkout', self.status('All steps are completed.'))
 
     def test_missing_accepted_checkpoint_fails_before_resume_mutates_campaign(self):
         for stop in ('3', '4'):
@@ -243,7 +319,7 @@ class CampaignExecutionTests(unittest.TestCase):
                 )
 
     def test_failed_attempt_history_survives_retry(self):
-        self.env['FIXTURE_STOP'] = '7'
+        self.env['FIXTURE_STOP'] = 'no-restore-7'
         self.plan()
         result = self.run_cli('--execute', self.manifest)
         self.assertEqual(result.returncode, 7, result.stdout + result.stderr)
@@ -440,7 +516,8 @@ os.execv({sys.executable!r}, [{sys.executable!r}, *args])
     @unittest.skipIf(os.geteuid() == 0, 'root ignores directory permissions')
     def test_resume_deletes_files_that_a_completed_step_left(self):
         cases = [('unchanged', 0, 'Campaign has no incomplete steps'),
-                 ('changed-input', 1, 'changed')]
+                 ('other-release', 0, 'Campaign has no incomplete steps'),
+                 ('changed-input', 1, 'campaign input changed for wordlist')]
         for name, expected_rc, message in cases:
             with self.subTest(name):
                 manifest = self.root / f'{name}.json'
@@ -458,8 +535,12 @@ os.execv({sys.executable!r}, [{sys.executable!r}, *args])
                 self.assertEqual(step['pending_cleanup'], left)
                 calls = len(self.calls())
 
+                stopped = json.loads(manifest.read_text())
+                if name == 'other-release':
+                    stopped['release'] = 'v6.0.1 "Old Release"'
                 if name == 'changed-input':
                     (self.root / 'words').write_text('changed\n')
+                manifest.write_text(json.dumps(stopped))
                 resumed = self.run_cli('--resume', manifest)
                 output = resumed.stdout + resumed.stderr
                 self.assertEqual(resumed.returncode, expected_rc, output)

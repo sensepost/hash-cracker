@@ -23,6 +23,8 @@ LEGACY_SCHEMA_VERSION = "1"
 SAFE_COMPONENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 FINGERPRINT_SEGMENT_MAX = 64
 LEGACY_TEMPFILE_PREFIX = "hash-cracker-campaign-"
+# Hashcat stopped early: quit, checkpoint, runtime limit, or finish.
+RESUMABLE_EXIT_CODES = (2, 3, 4, 5)
 
 
 class CampaignError(Exception):
@@ -635,8 +637,30 @@ def print_workspace(args: argparse.Namespace) -> None:
     print(workspace)
 
 
-def validate_manifest(args: argparse.Namespace) -> None:
-    manifest = load_manifest(args.manifest)
+def other_release_advice(manifest: dict, release: str) -> str:
+    """Explain how to run a plan of another release. Empty if this release made it."""
+    version = re.compile(r"v[0-9]+(\.[0-9]+)+")
+    planned = version.match(str(manifest.get("release")))
+    current = version.match(release)
+    if not planned or not current or planned[0] == current[0]:
+        return ""
+    return (
+        f"This campaign was planned by {planned[0]}, and only that version can run it. "
+        f"You are using {current[0]}.\n"
+        f"Create a new plan, or switch back with: git checkout {planned[0]}"
+    )
+
+
+def list_paths(paths: list[str]) -> str:
+    more = f" and {len(paths) - 3} more" if len(paths) > 3 else ""
+    return ", ".join(paths[:3]) + more
+
+
+def validate_programs(manifest: dict, args: argparse.Namespace) -> None:
+    """Refuse to run a plan with another release or other programs."""
+    advice = other_release_advice(manifest, args.release)
+    if advice:
+        raise CampaignError(advice)
     expected_artifacts = manifest.get("artifacts")
     if expected_artifacts is not None:
         if not isinstance(expected_artifacts, list) or not expected_artifacts:
@@ -653,11 +677,32 @@ def validate_manifest(args: argparse.Namespace) -> None:
             artifact.get("path"): artifact for artifact in expected_artifacts
         }
         current_by_path = {artifact["path"]: artifact for artifact in current_artifacts}
-        if set(expected_by_path) != set(current_by_path):
-            raise CampaignError("campaign artifact set changed; create a new plan")
-        for path, expected in expected_by_path.items():
-            if expected.get("sha256") != current_by_path[path].get("sha256"):
-                raise CampaignError(f"campaign artifact changed: {path}")
+        added = [path for path in current_by_path if path not in expected_by_path]
+        missing = [path for path in expected_by_path if path not in current_by_path]
+        changed = [
+            path for path, artifact in current_by_path.items()
+            if path not in added and artifact["sha256"] != expected_by_path[path]["sha256"]
+        ]
+        if added or missing:
+            details = [
+                f"{label}: {list_paths(paths)}"
+                for label, paths in (("new", added), ("missing", missing)) if paths
+            ]
+            raise CampaignError(
+                f"campaign artifact set changed ({'; '.join(details)}); "
+                "undo this change or create a new plan"
+            )
+        if changed:
+            raise CampaignError(
+                f"campaign artifact changed: {list_paths(changed)}; "
+                "undo this change or create a new plan"
+            )
+
+
+def validate_manifest(args: argparse.Namespace) -> None:
+    manifest = load_manifest(args.manifest)
+    if incomplete_step(manifest) is not None:
+        validate_programs(manifest, args)
 
     current_paths = {
         "config": args.config,
@@ -721,15 +766,24 @@ def validate_manifest(args: argparse.Namespace) -> None:
     print(f"Campaign validated: {args.manifest}")
 
 
-def next_step(args: argparse.Namespace) -> int:
-    manifest = load_manifest(args.manifest)
+def incomplete_step(manifest: dict) -> int | None:
+    """Return the index of the first step that has something left to run."""
     for index, step in enumerate(manifest["steps"]):
         if step.get("state") != "completed" or any(
             command.get("state") != "completed" for command in step["commands"]
         ):
-            print(f"{index}|{step['id']}|{step['job']}|{step['name']}")
-            return 0
-    return 2
+            return index
+    return None
+
+
+def next_step(args: argparse.Namespace) -> int:
+    manifest = load_manifest(args.manifest)
+    index = incomplete_step(manifest)
+    if index is None:
+        return 2
+    step = manifest["steps"][index]
+    print(f"{index}|{step['id']}|{step['job']}|{step['name']}")
+    return 0
 
 
 def get_step(manifest: dict, index: int, step_id: str) -> dict:
@@ -810,7 +864,11 @@ def require_accepted_checkpoint(command: dict, step_id: str, command_index: int)
     """Fail before changing state when an acknowledged native checkpoint vanished."""
     if command.get("state") != "interrupted":
         return
-    if command.get("exit_code") not in (3, 4) or not command.get("session") or not command.get("restore_file"):
+    if (
+        command.get("exit_code") not in RESUMABLE_EXIT_CODES
+        or not command.get("session")
+        or not command.get("restore_file")
+    ):
         raise CampaignError(
             "campaign has invalid paused-command checkpoint metadata "
             f"for {step_id} command {command_index}"
@@ -1383,11 +1441,16 @@ def print_status(args: argparse.Namespace) -> None:
     elif checkpoint_missing:
         print("This campaign cannot be resumed: the checkpoint of a paused command is")
         print("missing. Restore that file, or create a new plan.")
-    elif status == "planned":
-        print(f"Start it with: ./hash-cracker.sh --execute {path}")
     else:
-        print("No process is working on this campaign.")
-        print(f"Continue it with: ./hash-cracker.sh --resume {path}")
+        if status != "planned":
+            print("No process is working on this campaign.")
+        advice = other_release_advice(manifest, args.release)
+        if advice:
+            print(advice)
+        if status == "planned":
+            print(f"Start it with: ./hash-cracker.sh --execute {path}")
+        else:
+            print(f"Continue it with: ./hash-cracker.sh --resume {path}")
 
 
 def parser() -> argparse.ArgumentParser:
@@ -1398,6 +1461,7 @@ def parser() -> argparse.ArgumentParser:
 
     status = commands.add_parser("status")
     status.add_argument("--manifest", required=True)
+    status.add_argument("--release", required=True)
     status.set_defaults(handler=print_status)
 
     state_path = commands.add_parser("state-path")
@@ -1448,6 +1512,7 @@ def parser() -> argparse.ArgumentParser:
 
     validate = commands.add_parser("validate")
     validate.add_argument("--manifest", required=True)
+    validate.add_argument("--release", required=True)
     validate.add_argument("--config", required=True)
     validate.add_argument("--hashlist", required=True)
     validate.add_argument("--potfile", required=True)
