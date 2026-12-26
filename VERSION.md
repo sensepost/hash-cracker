@@ -2,12 +2,6 @@
 
 ## Unreleased
 
-### Changed
-
-- `--search` shows the hash types that the configured Hashcat knows. Without a usable
-  Hashcat it searches the bundled list, which now has the 786 hash types of Hashcat 8.1.0
-  and the older numbers that still work. The banner and self-test also know newer types. (#168)
-
 ## v6.18.1 - Clear Checks
 
 ### Fixed

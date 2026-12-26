@@ -149,7 +149,7 @@ Show module descriptions:
 ./hash-cracker.sh --module-info
 ```
 
-Search the local hash type list:
+Search the hash types of the configured Hashcat:
 
 ```bash
 ./hash-cracker.sh --search ntlm
