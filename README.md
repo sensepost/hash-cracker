@@ -48,9 +48,9 @@ These are only needed for specific menu options.
   - `python3 -m pip install pyenchant==3.3.0`
 - `cewl`
   - Needed for option `18`
-- `scripts/extensions/common-substr-linux`
+- `common-substr` (bundled, for x86-64 and ARM64)
   - Needed for options `10` and `11`
-- `scripts/extensions/mkpass-linux`
+- `mkpass` (bundled, for x86-64 and ARM64)
   - Needed for option `17` (Markov password generation)
 
 #### macOS
@@ -62,15 +62,35 @@ These are only needed for specific menu options.
   - `python3 -m pip install pyenchant==3.3.0`
 - `cewl` command in PATH, or `scripts/extensions/cewl/cewl.rb`
   - Needed for option `18`
-- `scripts/extensions/common-substr-mac`
+- `common-substr` (bundled)
   - Needed for options `10` and `11`
-- `scripts/extensions/mkpass-mac`
+- `mkpass` (bundled)
   - Needed for option `17` (Markov password generation)
+
+#### Bundled helper programs
+
+| Program | Source and commit | Licence |
+| --- | --- | --- |
+| `common-substr` | [sensepost/common-substr@a43aedc](https://github.com/sensepost/common-substr/tree/a43aedc2e423228f66f8ed186a40cf0a9d02ee40) | GPL-3.0 |
+| `mkpass` | [bujimuji/markov-passwords@93fb3a7](https://github.com/bujimuji/markov-passwords/tree/93fb3a700c93fcb41161b991cadbb55c3b7b0bb5) | MIT |
+
+[build.sh](scripts/extensions/build.sh) builds them with a fixed Go version, so everyone
+gets the same files. CI builds them again when they change and compares the result with
+[SHA256SUMS](scripts/extensions/SHA256SUMS). To check them yourself, with Go installed:
+
+```bash
+scripts/extensions/build.sh /tmp/helpers
+diff /tmp/helpers/SHA256SUMS scripts/extensions/SHA256SUMS
+(cd scripts/extensions && sha256sum --check SHA256SUMS)   # macOS: shasum -a 256 --check
+```
+
+For another processor, build the programs yourself and set `COMMON_SUBSTR_BIN` and
+`MKPASS_BIN` to their paths in the environment.
 
 The default smoke suite simulates Darwin on Linux and verifies the portable
 shell filesystem paths without invoking native helpers. CI also runs the campaign
-tests, and options `10`, `11`, and `17` with the bundled helpers, on Linux and on
-Apple Silicon with macOS 26. All of these use a stand-in for Hashcat. Before
+tests, and options `10`, `11`, and `17` with the bundled helpers, on Linux (x86-64 and
+ARM64) and on Apple Silicon with macOS 26. All of these use a stand-in for Hashcat. Before
 closing a macOS release validation, run option `12` with `pyenchant` and one job
 with a real Hashcat on an Apple Silicon host; Intel macOS is not a supported target.
 

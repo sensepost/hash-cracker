@@ -3,7 +3,6 @@
 
 # Requirements
 processor_bootstrap
-common_substr_bin="${COMMON_SUBSTR_BIN:-scripts/extensions/common-substr-linux}"
 
 # Temporary Files
 tmp=$(dryrun_tempfile prefixsuffix-1)
@@ -16,11 +15,7 @@ trap 'processor_cleanup "$tmp" "$tmp2" "$tmp3" "$tmp4"' EXIT
 # Logic
 if dry_run_enabled; then
     dryrun_note "would extract plaintexts from $POTFILE to $tmp"
-    if [ "$MACHINE" == "Mac" ]; then
-        dryrun_note "would run common-substr-mac prefix/suffix generation into $tmp3 and $tmp4"
-    else
-        dryrun_note "would run common-substr-linux prefix/suffix generation into $tmp3 and $tmp4"
-    fi
+    dryrun_note "would run $COMMON_SUBSTR_BIN prefix/suffix generation into $tmp3 and $tmp4"
 elif campaign_reuse_preserved_inputs "$tmp3" "$tmp4"; then
     :
 elif [ "${CAMPAIGN_INPUT_REUSE_ERROR:-0}" -ne 0 ]; then
@@ -32,8 +27,8 @@ else
     fi
     if ! {
         LC_ALL=C sort "$tmp" | tee "$tmp2" &>/dev/null \
-            && "$common_substr_bin" -n -p -f "$tmp2" >"$tmp3" \
-            && "$common_substr_bin" -n -s -f "$tmp2" >"$tmp4" \
+            && "$COMMON_SUBSTR_BIN" -n -p -f "$tmp2" >"$tmp3" \
+            && "$COMMON_SUBSTR_BIN" -n -s -f "$tmp2" >"$tmp4" \
             && rm -f -- "$tmp2" "$tmp"
     }; then
         status_error "Prefix/suffix helper preprocessing failed."

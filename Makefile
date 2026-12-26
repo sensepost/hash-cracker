@@ -1,4 +1,4 @@
-SHELL_SOURCES := $(shell find . -type f -name '*.sh' ! -path './.git/*' ! -path './coverage/*' ! -path './scripts/extensions/*' | sort)
+SHELL_SOURCES := $(shell find . -type f -name '*.sh' ! -path './.git/*' ! -path './coverage/*' ! -path './scripts/extensions/*/*' | sort)
 SHELLCHECK_VERSION ?= 0.10.0
 SHFMT_VERSION ?= 3.8.0
 

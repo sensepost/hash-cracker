@@ -3,6 +3,8 @@
 # Optional dependencies are validated per selected menu option in hash-cracker.sh.
 # shellcheck disable=SC2034
 COMMON_SUBSTR_BIN="${COMMON_SUBSTR_BIN:-scripts/extensions/common-substr-mac}"
+# shellcheck disable=SC2034
+MKPASS_BIN="${MKPASS_BIN:-scripts/extensions/mkpass-mac}"
 
 if [[ -n "${CEWL:-}" && -x "$CEWL" ]]; then
     :

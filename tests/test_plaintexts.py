@@ -1,4 +1,5 @@
 """Byte-level contract for shared potfile and wordlist decoding."""
+import hashlib
 import json
 import math
 import os
@@ -750,9 +751,23 @@ class PlaintextProcessorTests(unittest.TestCase):
         self.assertIn("No English dictionary found", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
 
+    def test_bundled_helpers_match_their_checksums(self):
+        # CI builds the helpers from their sources and compares them with the same checksums.
+        extensions = REPO / "scripts" / "extensions"
+        expected = {}
+        for line in (extensions / "SHA256SUMS").read_text().splitlines():
+            checksum, name = line.split()
+            expected[name] = checksum
+        helpers = [*extensions.glob("common-substr-*"), *extensions.glob("mkpass-*")]
+        self.assertEqual(len(helpers), 6)
+        self.assertEqual(
+            {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in helpers},
+            expected,
+        )
+
     @unittest.skipUnless(
         (platform.system(), platform.machine())
-        in {("Darwin", "arm64"), ("Linux", "x86_64")},
+        in {("Darwin", "arm64"), ("Linux", "x86_64"), ("Linux", "aarch64")},
         "no bundled helpers for this platform",
     )
     def test_bundled_helpers_generate_candidates(self):
