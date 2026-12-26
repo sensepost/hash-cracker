@@ -124,6 +124,36 @@ if ! grep -Eq '^ *0 \| MD5$' <<<"$FOUND_TYPES" || grep -Fq 'bundled list' <<<"$F
     exit 1
 fi
 
+echo "[integration] counting the results for a plain and an NTDS hashlist with the real Hashcat"
+RESULTS_DIR="$TMP_DIR/results"
+mkdir "$RESULTS_DIR"
+LM_EMPTY=aad3b435b51404eeaad3b435b51404ee
+CRACKED_NT=1d863479e1ab3bd62a2bfafa1abaa2dd
+OTHER_NT='167455b569310e09f2adb89607e1fc45 7970d4a67bf3fddee113bd5ecc11e790'
+printf '%s\n' "$CRACKED_NT" ${OTHER_NT} "$CRACKED_NT" >"$RESULTS_DIR/plain"
+# The first line is not a hash. Hashcat then prints a message between its results.
+{
+    printf '%s\n' '[*] Dumping Domain Credentials (domain\uid:rid:lmhash:nthash)' \
+        "CORP\\alice:1100:$LM_EMPTY:$CRACKED_NT:::" "CORP\\bob:1101:$LM_EMPTY:$CRACKED_NT:::"
+    printf "CORP\\\\%s:1102:$LM_EMPTY:%s:::\\n" erin "${OTHER_NT% *}" frans "${OTHER_NT% *}" 'WS01$' "${OTHER_NT#* }"
+} >"$RESULTS_DIR/ntds"
+printf '%s\n' "$CRACKED_NT:Welcome01" '149f739c087e18fdda24ab005a1086bf:other project' >"$RESULTS_DIR/pot"
+for RESULTS_LIST in plain ntds; do
+    sed -e 's/^HASHTYPE=.*/HASHTYPE=1000/' -e '/^HASHLIST=/d' -e '/^POTFILE=/d' "$CONFIG_PATH" >"$RESULTS_DIR/$RESULTS_LIST.conf"
+    printf 'HASHLIST=%q\nPOTFILE=%q\n' "$RESULTS_DIR/$RESULTS_LIST" "$RESULTS_DIR/pot" >>"$RESULTS_DIR/$RESULTS_LIST.conf"
+    env HOME="$TMP_DIR/home" HASH_CRACKER_CONFIG="$RESULTS_DIR/$RESULTS_LIST.conf" NO_COLOR=1 ./hash-cracker.sh --no-session-log \
+        --results --output "$RESULTS_DIR/$RESULTS_LIST.cracked" >"$RESULTS_DIR/$RESULTS_LIST.log" 2>&1 || true
+done
+if ! grep -Fq 'Hashes:    1 of 3 cracked (33.3%)' "$RESULTS_DIR/plain.log" \
+    || [ "$(cat "$RESULTS_DIR/plain.cracked")" != "$CRACKED_NT:Welcome01" ] \
+    || ! grep -Fq 'Hashes:    1 of 3 cracked (33.3%)' "$RESULTS_DIR/ntds.log" \
+    || ! grep -Fq 'Accounts:  2 of 5 cracked (40.0%)' "$RESULTS_DIR/ntds.log" \
+    || [ "$(cat "$RESULTS_DIR/ntds.cracked")" != "CORP\\alice:$CRACKED_NT:Welcome01"$'\n'"CORP\\bob:$CRACKED_NT:Welcome01" ]; then
+    echo "[integration] --results gave wrong numbers or wrong cracked lines." >&2
+    tail -n 5 "$RESULTS_DIR"/*.log "$RESULTS_DIR"/*.cracked >&2
+    exit 1
+fi
+
 run_hash_cracker() {
     local name="$1"
     local input="$2"

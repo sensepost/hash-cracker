@@ -21,7 +21,13 @@ log = root / 'calls'
 prior = log.read_text().splitlines() if log.exists() else []
 arguments = sys.argv[1:]
 stop = os.environ.get('FIXTURE_STOP', '')
-if '--restore' in arguments:
+version = os.environ.get('FIXTURE_VERSION', '7')
+if arguments == ['--help']:
+    if version == 'broken': sys.exit(1)
+    print('--restore', '--restore-position' if version == '8' else '')
+    sys.exit()
+resumed = '--restore' in arguments or '--restore-position' in arguments
+if '--restore' in arguments and version != '8':
     manifest = json.loads((root / 'campaign.json').read_text())
     session = next(arg.split('=', 1)[1] for arg in arguments if arg.startswith('--session='))
     command = next(command for step in manifest['steps'] for command in step['commands'] if command['session'] == session)
@@ -30,9 +36,10 @@ inputs = {arg: pathlib.Path(arg).read_text() for arg in arguments
           if ('/workspace/' in arg or 'hash-cracker-tmp.' in arg) and pathlib.Path(arg).is_file()}
 with log.open('a') as stream:
     stream.write(json.dumps({'args': sys.argv[1:], 'inputs': inputs}) + '\\n')
+if '--restore' in arguments: sys.exit()  # Hashcat 8 only prints how to continue.
 if not prior:
     with (root / 'pot').open('a') as stream: stream.write('new:newpassword\\n')
-if stop == 'kill-resume' and '--restore' in sys.argv:
+if stop == 'kill-resume' and resumed:
     restore = next(arg.split('=', 1)[1] for arg in sys.argv if arg.startswith('--restore-file-path='))
     pathlib.Path(restore).unlink(missing_ok=True)
     os.kill(os.getppid(), signal.SIGKILL)
@@ -136,6 +143,12 @@ class CampaignExecutionTests(unittest.TestCase):
             release.touch()
             owner.wait(timeout=30)
 
+    def resume_args(self, command):
+        """The arguments that continue a stopped command with the Hashcat version of the test."""
+        if self.env.get('FIXTURE_VERSION') == '8':
+            return command['executed_argv'][1:] + ['--restore-position']
+        return ['--session=' + command['session'], '--restore-file-path=' + command['restore_file'], '--restore']
+
     def check_stop_resume(self, stop, expected_rc, resumable):
         self.env['FIXTURE_STOP'] = stop
         self.plan()
@@ -163,7 +176,10 @@ class CampaignExecutionTests(unittest.TestCase):
         self.assertEqual(resumed.returncode, 0, resumed.stdout + resumed.stderr)
         calls = self.calls()
         self.assertEqual(calls[1]['inputs'], calls[2]['inputs'])
-        self.assertEqual('--restore' in calls[2]['args'], resumable)
+        if resumable:
+            self.assertEqual(calls[2]['args'], self.resume_args(command))
+        else:
+            self.assertFalse({'--restore', '--restore-position'} & set(calls[2]['args']))
         completed = json.loads(self.manifest.read_text())['steps'][0]
         self.assertEqual(completed['commands'][1]['attempts'], 1 if resumable else 2)
         if resumable:
@@ -212,6 +228,32 @@ class CampaignExecutionTests(unittest.TestCase):
 
     def test_finish_and_resume(self):
         self.check_stop_resume('5', 130, True)
+
+    def test_hashcat_8_stop_and_resume(self):
+        self.env['FIXTURE_VERSION'] = '8'
+        self.check_stop_resume('3', 130, True)
+
+    def test_hashcat_that_does_not_start_keeps_the_checkpoint(self):
+        self.env['FIXTURE_STOP'] = '3'
+        self.plan()
+        result = self.run_cli('--execute', self.manifest)
+        self.assertEqual(result.returncode, 130, result.stdout + result.stderr)
+        before = json.loads(self.manifest.read_text())['steps'][0]['commands'][1]
+        self.env['FIXTURE_VERSION'] = 'broken'
+        for _ in range(2):
+            result = self.run_cli('--resume', self.manifest)
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn('this Hashcat does not start: ' + str(self.fake), result.stdout + result.stderr)
+            self.assertIn('The checkpoint is kept.', result.stderr)
+            self.assertTrue(Path(before['restore_file']).is_file())
+            self.assertEqual(len(self.calls()), 2)
+
+        self.env['FIXTURE_VERSION'] = '8'
+        result = self.run_cli('--resume', self.manifest)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.calls()[2]['args'], self.resume_args(before))
+        after = json.loads(self.manifest.read_text())['steps'][0]['commands'][1]
+        self.assertEqual((after['state'], after['attempts']), ('completed', 1))
 
     def test_quit_without_restore_fails_and_retries(self):
         self.check_stop_resume('no-restore-2', 2, False)
@@ -342,6 +384,13 @@ class CampaignExecutionTests(unittest.TestCase):
         )
 
     def test_pause_then_crash_without_checkpoint_starts_new_unknown_attempt(self):
+        self.check_pause_then_crash()
+
+    def test_hashcat_8_pause_then_crash_starts_new_unknown_attempt(self):
+        self.env['FIXTURE_VERSION'] = '8'
+        self.check_pause_then_crash()
+
+    def check_pause_then_crash(self):
         self.env['FIXTURE_STOP'] = '4'
         self.plan()
         paused = self.run_cli('--execute', self.manifest)
@@ -362,7 +411,7 @@ class CampaignExecutionTests(unittest.TestCase):
         after_crash = json.loads(self.manifest.read_text())['steps'][0]['commands'][1]
         calls_after_crash = self.calls()
         self.assertEqual(len(calls_after_crash), 3)
-        self.assertIn('--restore', calls_after_crash[2]['args'])
+        self.assertEqual(calls_after_crash[2]['args'], self.resume_args(before))
         self.assertEqual(after_crash['state'], 'running')
         self.assertEqual(after_crash['session'], first_session)
         self.assertEqual(after_crash['attempts'], 1)
@@ -374,8 +423,7 @@ class CampaignExecutionTests(unittest.TestCase):
         self.assertEqual(recovered.returncode, 0, recovered.stdout + recovered.stderr)
         calls = self.calls()
         self.assertGreater(len(calls), len(calls_after_crash))
-        self.assertIn('--restore', calls[2]['args'])
-        self.assertNotIn('--restore', calls[3]['args'])
+        self.assertFalse({'--restore', '--restore-position'} & set(calls[3]['args']))
         retry_session = next(
             arg.split('=', 1)[1] for arg in calls[3]['args'] if arg.startswith('--session=')
         )
@@ -581,6 +629,7 @@ os.execv({sys.executable!r}, [{sys.executable!r}, *sys.argv[1:]])
         for line, expected_rc, message in (
                 ('HASHCAT_ARGS=(-w 3 --session=mine)', 1, conflict),
                 ('HASHCAT_ARGS=(--potfile-d)', 1, conflict),
+                ('HASHCAT_ARGS=(--restore-position)', 1, conflict),
                 ('HASHCAT_ARGS=(-m 0)', 1, conflict),
                 ('HASHCAT_ARGS=(--show)', 1, conflict),
                 ('HASHCAT_ARGS=(--speed-only)', 1, conflict),

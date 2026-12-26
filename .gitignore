@@ -9,3 +9,4 @@ hash-cracker.conf
 input
 logs/*.log
 coverage/
+__pycache__/

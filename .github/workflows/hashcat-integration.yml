@@ -47,12 +47,17 @@ permissions:
 
 jobs:
   hosted:
-    name: Real Hashcat (CPU)
+    name: Real Hashcat (CPU, ${{ matrix.hashcat }})
     if: inputs.runner != 'self-hosted'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Ubuntu has Hashcat 6.2.6. Version 8 continues a stopped attack in another way.
+        hashcat: [Ubuntu package, 8.1.0]
     concurrency:
-      group: hashcat-integration-${{ github.ref }}
+      group: hashcat-integration-${{ github.ref }}-${{ matrix.hashcat }}
       cancel-in-progress: true
     steps:
       - name: Checkout
@@ -62,12 +67,26 @@ jobs:
         run: |
           sudo apt-get update --quiet
           sudo apt-get install --quiet --yes --no-install-recommends \
-            hashcat ocl-icd-libopencl1 pocl-opencl-icd
+            7zip hashcat ocl-icd-libopencl1 pocl-opencl-icd
+
+      - name: Download the official Hashcat release
+        if: matrix.hashcat != 'Ubuntu package'
+        env:
+          HASHCAT_RELEASE: ${{ matrix.hashcat }}
+          HASHCAT_SHA256: 876b8f03c980580a5293334476ddf9ebf5781c4f730c87373c1b4d44eeea97a0
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/hashcat-$HASHCAT_RELEASE.7z"
+          curl --fail --silent --show-error --location --retry 3 --output "$archive" \
+            "https://github.com/hashcat/hashcat/releases/download/v$HASHCAT_RELEASE/hashcat-$HASHCAT_RELEASE.7z"
+          echo "$HASHCAT_SHA256  $archive" | sha256sum --check
+          7z x -o"$RUNNER_TEMP" "$archive" >/dev/null
+          echo "HASHCAT_INTEGRATION_HASHCAT=$RUNNER_TEMP/hashcat-$HASHCAT_RELEASE/hashcat.bin" >>"$GITHUB_ENV"
 
       - name: Verify Hashcat backend
         run: |
-          hashcat --version
-          hashcat -I
+          "${HASHCAT_INTEGRATION_HASHCAT:-hashcat}" --version
+          "${HASHCAT_INTEGRATION_HASHCAT:-hashcat}" -I
 
       - name: Run real Hashcat integration
         env:
