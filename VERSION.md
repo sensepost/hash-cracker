@@ -2,15 +2,29 @@
 
 ## Unreleased
 
+## v6.19.0 - Full Count
+
 ### Added
 
+- `--results` shows how many hashes and accounts of the hashlist are cracked. Cracked
+  passwords of other projects in the same potfile do not count. Add `--output PATH` to write
+  the cracked accounts with their passwords to a private file. (#159)
 - The helper programs of jobs `10`, `11`, and `17` also run on ARM64 Linux. (#166)
 
 ### Changed
 
+- Jobs `2`, `3`, `4`, `7`, `9`, `16`, `17`, `19`, and `20` try each of their rules once,
+  although many rules are in more than one source file. This saves 26 to 30% of the rules in
+  jobs `3`, `4`, `9`, and `16`, and 11 to 17% in jobs `2`, `7`, `17`, and `19`. The new rule
+  files take 43 MB. (#153)
+- `--search` shows the hash types that the configured Hashcat knows. Without a usable
+  Hashcat it searches the bundled list, which now has the 786 hash types of Hashcat 8.1.0
+  and the older numbers that still work. The banner and self-test also know newer types. (#168)
 - The helper programs are built from a known source commit with
   `scripts/extensions/build.sh`. CI builds them again and compares the checksums. The new
   `common-substr` is up to 40% faster and gives the same candidates. (#166)
+- The dashboard line "Unique input hashes" is now "Unique input lines", because an account
+  list has more lines than hashes. (#159)
 
 ### Fixed
 

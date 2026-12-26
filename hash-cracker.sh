@@ -67,7 +67,7 @@ function banner_center_line() {
 }
 
 function release_version_text() {
-    printf '%s' 'v6.18.1 "Clear Checks"'
+    printf '%s' 'v6.19.0 "Full Count"'
 }
 
 function release_label_text() {
