@@ -227,6 +227,27 @@ Export stats JSON with full log history:
 ./hash-cracker.sh --stats-export /tmp/hash-cracker-stats.json --stats-export-scope all
 ```
 
+Show how many hashes and accounts of the configured hashlist are cracked. Cracked passwords
+of other hashlists in the same potfile do not count:
+
+```bash
+./hash-cracker.sh --results
+./hash-cracker.sh --results --output working/cracked.txt
+```
+
+```text
+Results for working/ntds.txt (1000 NTLM)
+  Hashes:    412 of 1370 cracked (30.1%)
+  Accounts:  655 of 1822 cracked (35.9%)
+```
+
+The first command shows numbers only. The second one also writes the cracked accounts with
+their passwords to a new file that only you can read. Accounts are counted for NTDS dumps,
+and for other hashlists when `HASHCAT_ARGS` contains `--username`. The number of accounts
+includes computer accounts and password history when they are in the hashlist. For LM (`3000`),
+only completely cracked hashes count, and accounts without an LM hash are left out. Hashes
+that `--remove` deleted from the hashlist are not counted.
+
 Run non-interactive health checks. With a preset or job, the tools for it must be
 present. Otherwise, a missing optional tool only gives a warning:
 
@@ -273,7 +294,7 @@ Generated inputs are registered with SHA-256 digests before their first command 
 
 When a step completes, all files it left in the campaign workspace are deleted. If a deletion fails, the campaign stops with an error and the manifest keeps the paths. `--resume` retries the deletion before anything else. This also works when no steps remain, or when the campaign can no longer be resumed because an input or hash-cracker itself changed. It does not run completed Hashcat commands again.
 
-Hashcat stops after quit (exit `2`), checkpoint (exit `3`), its runtime limit (exit `4`), and finish (exit `5`) pause a campaign when a restore file exists. The wrapper returns `130`, stores Hashcat's raw exit code and interruption history, and stops remaining commands. `--resume` loads an accepted restore file with the same session and attempt. The same stops without a restore file fail the step; a later explicit resume retries that command with a new session using the same registered inputs. Exhaustion (exit `1`) completes a search normally.
+Hashcat stops after quit (exit `2`), checkpoint (exit `3`), its runtime limit (exit `4`), and finish (exit `5`) pause a campaign when a restore file exists. The wrapper returns `130`, stores Hashcat's raw exit code and interruption history, and stops remaining commands. `--resume` loads an accepted restore file with the same session and attempt. Hashcat 8 and newer only print the stored command after `--restore`, so with those versions `--resume` runs the recorded command again with `--restore-position`. When Hashcat does not start, `--resume` stops and keeps the checkpoint. The same stops without a restore file fail the step; a later explicit resume retries that command with a new session using the same registered inputs. Exhaustion (exit `1`) completes a search normally.
 
 Manifest symlinks use the canonical target for sidecar state, locking, and atomic writes; writing through an alias preserves the symlink. Stats exports cannot target the active manifest or anything in its `.state` directory, including symlink and hardlink aliases of state files.
 
@@ -308,14 +329,16 @@ make test-integration
 
 The check creates isolated temporary inputs, runs real Hashcat-backed mask,
 wordlist/rules, hybrid, and combinator paths against known MD5 test values,
-and verifies the cracked results in a temporary potfile. It also stops a campaign
+and verifies the cracked results in a temporary potfile. It checks `--search` and
+`--results`. It also stops a campaign
 with a time limit, `q`, `f`, and Ctrl+C, and resumes it from the checkpoint. It does
 not use the developer configuration or modify repository data.
 `HASHCAT_INTEGRATION_REQUIRE_GPU=0` permits a CPU OpenCL backend.
 
 The [Hashcat Integration workflow](.github/workflows/hashcat-integration.yml) runs
 this check every week, and for pull requests that change the scripts, on a
-GitHub-hosted runner with the Hashcat and CPU driver packages of Ubuntu.
+GitHub-hosted runner with a CPU driver. It uses the Hashcat package of Ubuntu
+(version 6.2.6) and the official release of Hashcat 8.1.0.
 
 To use a GPU, start the workflow by hand and select `self-hosted`. This needs a
 trusted Linux runner with the labels `self-hosted`, `linux`, `x64`, and `hashcat`.
@@ -358,6 +381,7 @@ By default, `hash-cracker` enables optimized kernels, enables loopback, disables
 - `--execute PATH` - execute a campaign manifest from its first incomplete step
 - `--resume PATH` - resume an interrupted or failed campaign manifest
 - `--campaign-status PATH` - show the progress of a campaign manifest without changing it
+- `--results` - show how many hashes and accounts of the hashlist are cracked and exit. Add `--output PATH` to write the cracked lines with their passwords to a private file
 - `--self-test`, `--doctor` - check the configuration and tools without cracking. Exit code `0` means ready, also with warnings about optional tools; `1` means that something is missing or wrong. Add `--preset NAME` or `--job ID` to require the tools of those jobs.
 
 ## Built-In Presets

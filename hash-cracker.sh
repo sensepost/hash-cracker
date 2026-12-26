@@ -67,7 +67,7 @@ function banner_center_line() {
 }
 
 function release_version_text() {
-    printf '%s' 'v6.18.1 "Clear Checks"'
+    printf '%s' 'v6.19.0 "Full Count"'
 }
 
 function release_label_text() {
@@ -1005,7 +1005,7 @@ function validate_hashcat_args() {
         fi
         # Hashcat also accepts the start of a long option.
         for option in --session --restore --restore-file-path --restore-disable \
-            --potfile-path --potfile-disable --hash-type --attack-mode --backend-devices \
+            --restore-position --potfile-path --potfile-disable --hash-type --attack-mode --backend-devices \
             --benchmark --speed-only --progress-only --keyspace --total-candidates \
             --left --show --stdout --identify --hash-info --example-hashes \
             --backend-info --help --version; do
@@ -2065,7 +2065,7 @@ function show_session_stats_dashboard() {
     dashboard_line "Session delta" "$session_stats_line"
     dashboard_line "Total cracked lines in potfile" "$SESSION_POT_LINES_CUR"
     dashboard_line "Total unique plaintexts in potfile" "$SESSION_POT_UNIQUE_CUR"
-    dashboard_line "Unique input hashes" "$SESSION_HASHLIST_INPUT_UNIQUE"
+    dashboard_line "Unique input lines" "$SESSION_HASHLIST_INPUT_UNIQUE"
     dashboard_line "Session logging" "$log_state"
     dashboard_line "Session log keep" "$keep_count"
     dashboard_line "Session log file" "$log_path"
@@ -2159,6 +2159,141 @@ function refresh_session_stats() {
     if [ "$HASHLIST" != "$SESSION_HASHLIST_PATH_LAST" ]; then
         SESSION_HASHLIST_PATH_LAST="$HASHLIST"
         SESSION_HASHLIST_INPUT_UNIQUE=$(count_hashlist_unique_entries)
+    fi
+}
+
+# Let Hashcat write the cracked (--show) or other (--left) lines of the hashlist to a file. Hashcat
+# prints messages about the hashlist between the lines on screen, so those go to another file.
+function query_results() {
+    local lines="$1"
+    local messages="$2"
+    shift 2
+
+    : >"$lines"
+    "$HASHCAT_BIN" -m "$HASHTYPE" --potfile-path "$POTFILE" --session "hash-cracker-results-$$" \
+        --logfile-disable "$@" -o "$lines" "$HASHLIST" </dev/null >"$messages" 2>&1 || return 1
+    if [ "$HASHTYPE" = 3000 ]; then
+        # Half of an LM hash is not enough, and this hash means that no LM hash is stored.
+        LC_ALL=C grep -av -e '\[notfound\]' -e aad3b435b51404eeaad3b435b51404ee "$lines" >"$messages"
+        cat "$messages" >"$lines"
+    fi
+}
+
+# Count the different hashes of a result. A separator means that every line starts with a username.
+function count_result_hashes() {
+    if [ -n "${2:-}" ]; then
+        LC_ALL=C cut -d "$2" -f 2- "$1"
+    else
+        cat "$1"
+    fi | LC_ALL=C sort -u | wc -l | tr -d '[:space:]'
+}
+
+function results_line() {
+    awk -v label="$1" -v cracked="$2" -v left="$3" 'BEGIN {
+        total = cracked + left
+        printf "  %-10s %d of %d cracked (%.1f%%)\n", label, cracked, total, total ? 100 * cracked / total : 0
+    }'
+}
+
+# Print how many hashes and accounts of the hashlist are cracked. Write the cracked lines, which
+# contain the passwords, only when an output path is given.
+function run_results() {
+    local output="$1"
+    local arg previous='' path tag
+    local separator=':' usernames=false
+    local cracked left messages account_cracked account_left
+    local hashes_cracked hashes_left
+    local -a list_args=()
+
+    if [ ! -f "$HASHLIST" ]; then
+        status_error "HASHLIST missing: $HASHLIST"
+        return 1
+    fi
+    if [ -n "$output" ] && { [ -e "$output" ] || [ -L "$output" ]; }; then
+        status_error "The output file already exists: $output"
+        return 1
+    fi
+    for tag in cracked left messages account_cracked account_left; do
+        if ! path=$(mktemp "$(temporary_file_template results)"); then
+            status_error "Unable to create a private temporary file for the results."
+            return 1
+        fi
+        CAMPAIGN_EPHEMERAL_FILES+=("$path")
+        printf -v "$tag" '%s' "$path"
+    done
+
+    # Use only the options that describe the hashlist. Hashcat refuses many others together with
+    # --show, or counts wrong. It also accepts the start of a long option.
+    for arg in "${HASHCAT_ARGS[@]}"; do
+        case "$previous" in
+            -p | --sep*)
+                separator="$arg"
+                list_args+=(--separator "$arg")
+                previous=''
+                continue
+                ;;
+        esac
+        previous="$arg"
+        case "$arg" in
+            --us*) usernames=true ;;
+            --hex-s* | --dynamic-x) list_args+=("$arg") ;;
+            --sep*=*)
+                separator="${arg#*=}"
+                list_args+=("$arg")
+                previous=''
+                ;;
+            -p?*)
+                separator="${arg#-p}"
+                list_args+=("$arg")
+                ;;
+        esac
+    done
+    if [[ "$separator" == 0x?? ]]; then
+        printf -v separator '%b' "\\x${separator#0x}"
+    fi
+    if [ "$usernames" = true ]; then
+        list_args+=(--username)
+    fi
+
+    if ! query_results "$cracked" "$messages" --show --outfile-format 1,2 "${list_args[@]}" \
+        || ! query_results "$left" "$messages" --left --outfile-format 1 "${list_args[@]}"; then
+        cat "$messages" >&2
+        status_error "Hashcat cannot compare the hashlist with the potfile. See its message above."
+        return 1
+    fi
+    if [ "$usernames" = true ]; then
+        account_cracked="$cracked"
+        account_left="$left"
+        hashes_cracked=$(count_result_hashes "$cracked" "$separator")
+        hashes_left=$(count_result_hashes "$left" "$separator")
+    else
+        hashes_cracked=$(count_result_hashes "$cracked")
+        hashes_left=$(count_result_hashes "$left")
+        # Hashcat recognizes an NTDS dump by itself, but shows its accounts only with --username.
+        # For another hashlist this fails, or gives other hashes.
+        if [[ "$HASHTYPE" == 1000 || "$HASHTYPE" == 3000 ]] \
+            && query_results "$account_cracked" "$messages" --show --outfile-format 1,2 "${list_args[@]}" --username \
+            && query_results "$account_left" "$messages" --left --outfile-format 1 "${list_args[@]}" --username \
+            && [ "$(count_result_hashes "$account_cracked" "$separator")" -eq "$hashes_cracked" ] \
+            && [ "$(count_result_hashes "$account_left" "$separator")" -eq "$hashes_left" ]; then
+            usernames=true
+            cracked="$account_cracked"
+        fi
+    fi
+
+    if [ -n "$output" ] && ! (set -C && LC_ALL=C sort "$cracked" >"$output"); then
+        status_error "Unable to write the results to $output"
+        return 1
+    fi
+    printf '\nResults for %s (%s)\n' "$HASHLIST" "${HASHTYPE_DISPLAY:-$HASHTYPE}"
+    results_line 'Hashes:' "$hashes_cracked" "$hashes_left"
+    if [ "$usernames" = true ]; then
+        results_line 'Accounts:' "$(count_file_lines "$account_cracked")" "$(count_file_lines "$account_left")"
+    else
+        echo '  Accounts:  not counted, because the hashlist has no usernames'
+    fi
+    if [ -n "$output" ]; then
+        status_ok "The cracked lines, with passwords, are in $output"
     fi
 }
 
@@ -2510,6 +2645,11 @@ source scripts/parameters.sh "$@"
 
 if [ -n "$CAMPAIGN_PLAN" ]; then
     run_campaign_plan "$CAMPAIGN_PLAN" "$CAMPAIGN_OUTPUT"
+    exit $?
+fi
+
+if [ "$RESULTS" = ' ' ]; then
+    run_results "$CAMPAIGN_OUTPUT"
     exit $?
 fi
 

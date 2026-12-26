@@ -498,7 +498,7 @@ def command_history_key(command: dict) -> tuple:
         stable_argv = tuple(
             value
             for value in argv
-            if value != "--restore"
+            if value not in ("--restore", "--restore-position")
             and not value.startswith("--session=")
             and not value.startswith("--restore-file-path=")
         )
@@ -1123,13 +1123,17 @@ def record_command(args: argparse.Namespace) -> None:
         and not value.startswith("--session=")
         and not value.startswith("--restore-file-path=")
     ]
-    restore_argv = [
-        planned_argv[0] if planned_argv else "",
-        f"--session={command['session']}",
-        f"--restore-file-path={command['restore_file']}",
-        "--restore",
-    ]
-    restoring = argv == restore_argv and Path(command['restore_file'] or "").is_file()
+    # Hashcat 8 and newer continue with the whole command, older versions with --restore.
+    restore_argvs = (
+        [
+            planned_argv[0] if planned_argv else "",
+            f"--session={command['session']}",
+            f"--restore-file-path={command['restore_file']}",
+            "--restore",
+        ],
+        [*(command.get("executed_argv") or []), "--restore-position"],
+    )
+    restoring = argv in restore_argvs and Path(command['restore_file'] or "").is_file()
     if not restoring and stable_executed_argv != stable_planned_argv:
         raise CampaignError(
             f"campaign command changed at step {args.step_id}, command {args.command_index}; "
