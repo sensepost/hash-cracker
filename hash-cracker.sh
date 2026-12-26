@@ -350,6 +350,25 @@ function check_helper_program() {
     fi
 }
 
+# Print the hash types that a Hashcat knows as "MODE | NAME". Fail when it does not list any.
+function hashcat_hash_types() {
+    # Hashcat 7 and newer list the hash types after -hh only, older versions also after -h.
+    LC_ALL=C "$1" -hh </dev/null 2>/dev/null | awk -F ' [|] ' '
+        /^- \[/ { in_types = (tolower($0) ~ /hash modes/); next }
+        in_types && $1 ~ /^ *[0-9]+ *$/ && NF > 1 {
+            sub(/ +$/, "", $2)
+            printf "%7d | %s\n", $1, $2
+            found = 1
+        }
+        END { exit !found }
+    '
+}
+
+# Print the mode and name of one hash type, or nothing. Reads the list from standard input.
+function hash_type_display() {
+    awk -F ' [|] ' -v mode="$1" '$1 + 0 == mode { print mode " " $2; exit }'
+}
+
 function check_token_mask_dependency() {
     local optional="${1:-false}"
     local hashcat_help unavailable
@@ -2198,7 +2217,7 @@ function run_self_test() {
     elif [ -n "${HASHTYPE_DISPLAY:-}" ]; then
         status_ok "HASHTYPE is known: $HASHTYPE_DISPLAY"
     else
-        status_heading "HASHTYPE $HASHTYPE is not in scripts/extensions/hashtypes. Check that Hashcat knows it."
+        status_heading "HASHTYPE $HASHTYPE is not in the list of hash types. Check that Hashcat knows it."
         ((warnings = warnings + 1))
     fi
 

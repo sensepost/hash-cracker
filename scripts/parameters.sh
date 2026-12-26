@@ -1,6 +1,13 @@
 #!/bin/bash
 # Author: crypt0rr - https://github.com/crypt0rr/
 
+CONFIGFILE="${HASH_CRACKER_CONFIG:-hash-cracker.conf}"
+# Without a slash, Bash would look for the file in PATH first.
+case "$CONFIGFILE" in
+    */*) ;;
+    *) CONFIGFILE="./$CONFIGFILE" ;;
+esac
+
 if [ "$1" == '-h' ] || [ "$1" == '--help' ]; then
     echo -e "Note: flags are optional, by default hash-cracker will run with optimized kernels enabled and perform loopback actions."
     echo -e "\nUsage: ./hash-cracker.sh [FLAG]"
@@ -9,7 +16,7 @@ if [ "$1" == '-h' ] || [ "$1" == '--help' ]; then
     echo -e "\t-n / --no-limit\n\t\t Disable the use of optimized kernels (un-limits password length)"
     echo -e "\t--hwmon-enable\n\t\t Enable hashcat to do hardware monitoring"
     echo -e "\t-m / --module-info\n\t\t Display information around modules/options"
-    echo -e "\t-s [hash-name] / --search [hash-name]\n\t\t Will search local DB for hash module. E.g. '-s ntlm'"
+    echo -e "\t-s [hash-name] / --search [hash-name]\n\t\t Search the hash types of the configured Hashcat. E.g. '-s ntlm'"
     echo -e "\t-d / --disable-cracked\n\t\t Will stop output cracked hashes directly on screen."
     echo -e "\t--dry-run\n\t\t Print hashcat commands without executing them"
     echo -e "\t--no-session-log\n\t\t Disable session stats logging to file"
@@ -54,12 +61,22 @@ elif [ "$1" == '-m' ] || [ "$1" == '--module-info' ]; then
     echo "23. Token Mask: uses whole tokens from files in a native Hashcat mask (-a 13)."
     exit 0
 elif [ "$1" == '-s' ] || [ "$1" == '--search' ]; then
-    TYPELIST="scripts/extensions/hashtypes"
     if [ -z "$2" ]; then
         echo "Please provide a search value, e.g. '--search ntlm'"
         exit 1
     fi
-    grep -i -- "$2" "$TYPELIST" | sort
+    # Without a configuration, use the Hashcat in PATH. Only its path is needed, so hide all output.
+    SEARCH_HASHCAT=$(
+        HASHCAT=''
+        # shellcheck source=/dev/null
+        [ ! -f "$CONFIGFILE" ] || source "$CONFIGFILE" >/dev/null 2>&1
+        printf '%s' "${HASHCAT:-hashcat}"
+    )
+    if ! HASHTYPES=$(hashcat_hash_types "$SEARCH_HASHCAT"); then
+        echo "Note: $SEARCH_HASHCAT gives no list of hash types. This is the bundled list." >&2
+        HASHTYPES=$(<scripts/extensions/hashtypes)
+    fi
+    grep -i -- "$2" <<<"$HASHTYPES" | sort
     exit "${PIPESTATUS[0]}"
 fi
 
@@ -308,19 +325,12 @@ if [ -n "$CAMPAIGN_PLAN" ]; then
     DRYRUN=' '
 fi
 
-CONFIGFILE="${HASH_CRACKER_CONFIG:-hash-cracker.conf}"
 COUNTER=0
 
 if [ ! -f "$CONFIGFILE" ]; then
-    status_error "Missing required configuration file: $CONFIGFILE"
+    status_error "Missing required configuration file: ${CONFIGFILE#./}"
     exit 1
 fi
-
-# Without a slash, Bash would look for the file in PATH first.
-case "$CONFIGFILE" in
-    */*) ;;
-    *) CONFIGFILE="./$CONFIGFILE" ;;
-esac
 
 # Only the configuration sets this array, never the environment.
 HASHCAT_ARGS=()
@@ -449,32 +459,18 @@ run_hashcat() {
 }
 HASHCAT='run_hashcat'
 
-HASHTYPE_DISPLAY=$(
-    awk -F'\\|' -v mode="$HASHTYPE" '
-        {
-            gsub(/^[[:space:]]+|[[:space:]]+$/, "", $1)
-            gsub(/^[[:space:]]+|[[:space:]]+$/, "", $2)
-            if ($1 == mode) {
-                print $1 " " $2
-                exit
-            }
-        }
-    ' scripts/extensions/hashtypes
-)
-
-if [ -n "$HASHTYPE_DISPLAY" ]; then
-    HASHTYPE_MODE="${HASHTYPE_DISPLAY%% *}"
-    HASHTYPE_NAME="${HASHTYPE_DISPLAY#* }"
-    if [ -n "$HASHTYPE_NAME" ] && [ "$HASHTYPE_NAME" != "$HASHTYPE_MODE" ]; then
-        BANNER_STATUS_VALUE="cracking $HASHTYPE_NAME ($HASHTYPE_MODE) / hashlist $HASHLIST"
-    else
-        BANNER_STATUS_VALUE="cracking mode $HASHTYPE / hashlist $HASHLIST"
-    fi
-else
-    BANNER_STATUS_VALUE="cracking mode $HASHTYPE / hashlist $HASHLIST"
+HASHTYPE_DISPLAY=$(hash_type_display "$HASHTYPE" <scripts/extensions/hashtypes)
+if [ -z "$HASHTYPE_DISPLAY" ] && [ "$DRYRUN" != ' ' ]; then
+    # Newer than the bundled list. Hashcat needs a second to answer, so ask it only now.
+    HASHTYPE_DISPLAY=$(hashcat_hash_types "$HASHCAT_BIN" | hash_type_display "$HASHTYPE")
 fi
+
 # shellcheck disable=SC2034
-BANNER_STATUS="$BANNER_STATUS_VALUE"
+if [ -n "$HASHTYPE_DISPLAY" ]; then
+    BANNER_STATUS="cracking ${HASHTYPE_DISPLAY#* } ($HASHTYPE) / hashlist $HASHLIST"
+else
+    BANNER_STATUS="cracking mode $HASHTYPE / hashlist $HASHLIST"
+fi
 
 hash-cracker
 
