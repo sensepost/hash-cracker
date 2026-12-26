@@ -32,6 +32,7 @@ if [ "$1" == '-h' ] || [ "$1" == '--help' ]; then
     echo -e "\t--execute PATH\n\t\t Execute a campaign manifest from its first incomplete step"
     echo -e "\t--resume PATH\n\t\t Resume an interrupted or failed campaign manifest"
     echo -e "\t--campaign-status PATH\n\t\t Show the progress of a campaign manifest without changing it"
+    echo -e "\t--results [--output PATH]\n\t\t Show how many hashes and accounts of the hashlist are cracked. With --output, write them with their passwords to a private file"
     echo -e "\t--self-test / --doctor\n\t\t Run non-interactive dependency and configuration checks, then exit"
     exit 0
 elif [ "$1" == '-m' ] || [ "$1" == '--module-info' ]; then
@@ -86,6 +87,7 @@ CAMPAIGN_OUTPUT=''
 CAMPAIGN_EXECUTE=''
 CAMPAIGN_RESUME=''
 CAMPAIGN_STATUS=''
+RESULTS=''
 # shellcheck disable=SC2034
 while [[ "$#" -gt 0 ]]; do
     case $1 in
@@ -268,6 +270,7 @@ while [[ "$#" -gt 0 ]]; do
             esac
             ;;
         --self-test | --doctor) SELFTEST=' ' ;;
+        --results) RESULTS=' ' ;;
         *)
             status_error "Unknown parameter passed: $1"
             exit 1
@@ -293,8 +296,12 @@ if [ -n "$CAMPAIGN_PLAN" ] && [ -z "$CAMPAIGN_OUTPUT" ]; then
     status_error "Campaign plans require --output PATH."
     exit 1
 fi
-if [ -n "$CAMPAIGN_OUTPUT" ] && [ -z "$CAMPAIGN_PLAN" ]; then
-    status_error "--output is only valid with --plan."
+if [ -n "$CAMPAIGN_OUTPUT" ] && [ -z "$CAMPAIGN_PLAN$RESULTS" ]; then
+    status_error "--output is only valid with --plan or --results."
+    exit 1
+fi
+if [ -n "$RESULTS" ] && [ -n "$CAMPAIGN_PLAN$CAMPAIGN_EXECUTE$CAMPAIGN_RESUME${PRESETMODE:-}${JOBMODE:-}${SELFTEST:-}${DRYRUN:-}" ]; then
+    status_error "--results cannot be combined with --plan, --execute, --resume, --preset, --job, --self-test, or --dry-run."
     exit 1
 fi
 if [ -n "$CAMPAIGN_EXECUTE" ] && [ -n "$CAMPAIGN_RESUME" ]; then

@@ -555,7 +555,7 @@ assert_contains "Missing value for --resume"
 
 run_case campaign_output_without_plan bash -lc "./hash-cracker.sh --output campaign.json"
 assert_rc_eq 1
-assert_contains "--output is only valid with --plan"
+assert_contains "--output is only valid with --plan or --results."
 
 run_case campaign_execute_resume_conflict bash -lc "./hash-cracker.sh --execute one.json --resume two.json"
 assert_rc_eq 1
@@ -2154,6 +2154,7 @@ assert_contains "Bye..."
 run_case stats_dashboard_single_job bash -lc "./hash-cracker.sh --dry-run --job 99"
 assert_rc_eq 0
 assert_contains "Session Stats Dashboard"
+assert_contains "Unique input lines"
 
 run_case stats_dashboard_without_logging bash -lc "printf '99\n0\n' | ./hash-cracker.sh --dry-run --no-session-log"
 assert_rc_eq 0
@@ -3341,6 +3342,134 @@ for SELF_TEST_HASHTYPE in ntlm 99998; do
         assert_contains "Self-test passed with 1 warning(s)."
     fi
 done
+
+echo "[smoke] --results counts the hashes and accounts of the current hashlist only"
+RESULTS_DIR="$TMP_DIR/results"
+mkdir -p "$RESULTS_DIR"
+LM_EMPTY=aad3b435b51404eeaad3b435b51404ee
+HASH_A=1d863479e1ab3bd62a2bfafa1abaa2dd
+HASH_B=167455b569310e09f2adb89607e1fc45
+HASH_C=7970d4a67bf3fddee113bd5ecc11e790
+printf '%s\n' "CORP\\alice:1100:$LM_EMPTY:$HASH_A:::" "CORP\\bob:1101:$LM_EMPTY:$HASH_A:::" \
+    "erin:1102:$LM_EMPTY:$HASH_B:::" "frans:1103:$LM_EMPTY:$HASH_B:::" "WS01\$:1104:$LM_EMPTY:$HASH_C:::" >"$RESULTS_DIR/ntds"
+printf '%s\n' "$HASH_A" "$HASH_B" "$HASH_C" >"$RESULTS_DIR/plain"
+printf '%s\n' "alice;$HASH_A" "bob;$HASH_A" "erin;$HASH_B" >"$RESULTS_DIR/usernames"
+printf '%s\n' "$HASH_A:Welcome:01" '149f739c087e18fdda24ab005a1086bf:other project' >"$RESULTS_DIR/pot"
+# Does what Hashcat does: messages between the lines on screen, but not in the output file.
+cat >"$RESULTS_DIR/hashcat" <<'EOF'
+#!/usr/bin/env bash
+username=0 separator=':'
+while [ "$#" -gt 1 ]; do
+    case "$1" in
+        --show | --left) action="$1" ;;
+        --username) username=1 ;;
+        --separator=*) separator="${1#*=}" ;;
+        -p?*) separator="${1#-p}" ;;
+        -p | --separator) separator="$2" ;;
+        --keep-guessing | -w)
+            echo 'This option does not work with --show.'
+            exit 255
+            ;;
+        --potfile-path) potfile="$2" ;;
+        -o) output="$2" ;;
+        -m) mode="$2" ;;
+    esac
+    shift
+done
+if [[ "$separator" == 0x* ]]; then
+    printf -v separator '%b' "\\x${separator#0x}"
+fi
+echo "Failed to parse hashes using the 'pwdump' format."
+case "$(head -n 1 "$1")" in
+    *:*:*) hash_field=$((mode == 3000 ? 3 : 4)) split=':' ;;
+    *) hash_field=$((username + 1)) split="$separator" ;;
+esac
+awk -F "$split" -v field="$hash_field" -v username="$username" -v action="$action" -v out="$separator" -v mode="$mode" '
+    NR == FNR { hash = substr($0, 1, 32); plain[hash] = substr($0, 34); next }
+    NF < field { failed = 1; exit }
+    {
+        hash = $field
+        partial = mode == 3000 && length(plain[hash]) == 7
+        if (plain[hash] == "" && hash !~ /^aad3b435/) delete plain[hash]
+        if (action == "--show" ? !(hash in plain) : (hash in plain) && !partial) next
+        # Hashcat does not merge equal LM hashes.
+        if (!username && mode != 3000 && seen[hash]++) next
+        print (username ? $1 out : "") hash (action == "--show" ? out plain[hash] (partial ? "[notfound]" : "") : "")
+    }
+    END { exit failed }
+' FS=: "$potfile" FS="$split" "$1" >>"$output" || exit 255
+EOF
+chmod +x "$RESULTS_DIR/hashcat"
+# run_results NAME HASHTYPE HASHLIST EXTRA_CONFIG [FLAG...]
+run_results_case() {
+    local name="$1"
+    printf '%s\n' "HASHCAT=($RESULTS_DIR/hashcat)" DEVICE=1 "HASHTYPE=$2" "HASHLIST=$RESULTS_DIR/$3" "POTFILE=$RESULTS_DIR/pot" \
+        "WORDLIST=$TMP_DIR/wordlist.txt" "WORDLIST2=$TMP_DIR/wordlist2.txt" "$4" >"$RESULTS_DIR/$name.conf"
+    shift 4
+    run_case "$name" env HASH_CRACKER_CONFIG="$RESULTS_DIR/$name.conf" ./hash-cracker.sh --results "$@"
+}
+
+run_results_case results_ntds 1000 ntds ''
+assert_rc_eq 0
+assert_contains "Results for $RESULTS_DIR/ntds (1000 NTLM)"
+assert_contains "Hashes:    1 of 3 cracked (33.3%)"
+assert_contains "Accounts:  2 of 5 cracked (40.0%)"
+assert_not_contains "Welcome:01"
+assert_not_contains "alice"
+
+run_results_case results_output 1000 ntds '' --output "$RESULTS_DIR/cracked accounts"
+assert_rc_eq 0
+assert_not_contains "Welcome:01"
+assert_contains "The cracked lines, with passwords, are in $RESULTS_DIR/cracked accounts"
+if [ "$(cat "$RESULTS_DIR/cracked accounts")" != "CORP\\alice:$HASH_A:Welcome:01"$'\n'"CORP\\bob:$HASH_A:Welcome:01" ] \
+    || [[ "$(ls -l "$RESULTS_DIR/cracked accounts")" != -rw-------* ]]; then
+    fail_with_log "--results --output did not write a private file with the cracked accounts" "$LAST_LOG"
+fi
+run_results_case results_output_exists 1000 ntds '' --output "$RESULTS_DIR/cracked accounts"
+assert_rc_eq 1
+assert_contains "The output file already exists: $RESULTS_DIR/cracked accounts"
+run_results_case results_output_unwritable 1000 ntds '' --output "$RESULTS_DIR/no such directory/out"
+assert_rc_eq 1
+assert_contains "Unable to write the results to $RESULTS_DIR/no such directory/out"
+
+run_results_case results_plain 1000 plain ''
+assert_rc_eq 0
+assert_contains "Hashes:    1 of 3 cracked (33.3%)"
+assert_contains "Accounts:  not counted, because the hashlist has no usernames"
+
+for RESULTS_ARGS in "--separator=';' --username" "--username --separator ';' -w 3" "-p ';' --username" \
+    "-p';' --username --keep-guessing" "-p 0x3b --username"; do
+    run_results_case results_usernames 0 usernames "HASHCAT_ARGS=($RESULTS_ARGS)"
+    assert_rc_eq 0
+    assert_contains "Hashes:    1 of 2 cracked (50.0%)"
+    assert_contains "Accounts:  2 of 3 cracked (66.7%)"
+done
+
+# Type 3000 reads the same dump: two accounts share a half cracked hash, and one has no LM hash.
+printf '%s\n' "alice:1100:$HASH_B:$HASH_A:::" "bob:1101:$HASH_B:$HASH_A:::" "carol:1102:$HASH_C:$HASH_A:::" \
+    "dave:1103:$LM_EMPTY:$HASH_A:::" >"$RESULTS_DIR/lm"
+printf '%s\n' "$HASH_B:PASSWOR" "$HASH_C:SECRET" "$LM_EMPTY:" >"$RESULTS_DIR/lm-pot"
+run_results_case results_lm 3000 lm "POTFILE='$RESULTS_DIR/lm-pot'" --output "$RESULTS_DIR/cracked lm"
+assert_rc_eq 0
+assert_contains "Hashes:    1 of 2 cracked (50.0%)"
+assert_contains "Accounts:  1 of 3 cracked (33.3%)"
+if [ "$(cat "$RESULTS_DIR/cracked lm")" != "carol:$HASH_C:SECRET" ]; then
+    fail_with_log "--results --output wrote LM hashes that are not completely cracked" "$LAST_LOG"
+fi
+
+run_results_case results_unreadable 0 usernames 'HASHCAT_ARGS=(--username)'
+assert_rc_eq 1
+assert_contains "Failed to parse hashes using the 'pwdump' format."
+assert_contains "Hashcat cannot compare the hashlist with the potfile."
+run_results_case results_missing_hashlist 1000 no-such-list ''
+assert_rc_eq 1
+assert_contains "HASHLIST missing: $RESULTS_DIR/no-such-list"
+run_results_case results_with_job 1000 ntds '' --job 1
+assert_rc_eq 1
+assert_contains "--results cannot be combined with"
+if ls "${TMPDIR:-/tmp}"/hash-cracker-results.* >/dev/null 2>&1; then
+    fail_with_log "--results left temporary files behind" "$LAST_LOG"
+fi
 
 echo "[smoke] a start from another directory stops, and the configuration is not searched in PATH"
 mkdir -p "$TMP_DIR/elsewhere" "$TMP_DIR/path-config" "$TMP_DIR/own-config"
