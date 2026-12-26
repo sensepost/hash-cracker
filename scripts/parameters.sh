@@ -372,6 +372,7 @@ run_hashcat() {
     local rc
     local finish_rc
     local checkpoint_failure=0
+    local hashcat_help
     local -a command_args=("$@")
 
     if [ "${CAMPAIGN_MODE:-}" = 'execute' ]; then
@@ -405,7 +406,17 @@ run_hashcat() {
             command_args+=("--restore-file-path=$CAMPAIGN_RESTORE_FILE")
         fi
         if [ "$CAMPAIGN_RESTORE" -eq 1 ]; then
-            command_args=("--session=$CAMPAIGN_SESSION_NAME" "--restore-file-path=$CAMPAIGN_RESTORE_FILE" --restore)
+            if ! hashcat_help=$(LC_ALL=C "$HASHCAT_BIN" --help 2>&1); then
+                status_error "Cannot continue the interrupted attack, because this Hashcat does not start: $HASHCAT_BIN"
+                echo "[hash-cracker] The checkpoint is kept. Repair Hashcat, then use --resume again." >&2
+                exit 1
+            fi
+            # Since Hashcat 8, --restore only prints the command, and ends with exit code 0.
+            if [[ "$hashcat_help" == *--restore-position* ]]; then
+                command_args+=(--restore-position)
+            else
+                command_args=("--session=$CAMPAIGN_SESSION_NAME" "--restore-file-path=$CAMPAIGN_RESTORE_FILE" --restore)
+            fi
         fi
     fi
 

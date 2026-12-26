@@ -1574,6 +1574,9 @@ export CAMPAIGN_INTERRUPT_WORKSPACE="$CAMPAIGN_INTERRUPT_PATH.state/workspace"
 rm -f "$CAMPAIGN_INTERRUPT_ARGS_FILE" "$CAMPAIGN_INTERRUPT_INPUTS_FILE" "$CAMPAIGN_INTERRUPT_RELEASE_FILE"
 cat >"$CAMPAIGN_INTERRUPT_HASHCAT" <<'EOF'
 #!/usr/bin/env bash
+if [ "$*" = --help ]; then
+    exit 0
+fi
 printf '%s\n' "$*" >>"$CAMPAIGN_INTERRUPT_ARGS_FILE"
 call_index=$(wc -l <"$CAMPAIGN_INTERRUPT_ARGS_FILE" | tr -d '[:space:]')
 candidate_paths=()

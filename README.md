@@ -294,7 +294,7 @@ Generated inputs are registered with SHA-256 digests before their first command 
 
 When a step completes, all files it left in the campaign workspace are deleted. If a deletion fails, the campaign stops with an error and the manifest keeps the paths. `--resume` retries the deletion before anything else. This also works when no steps remain, or when the campaign can no longer be resumed because an input or hash-cracker itself changed. It does not run completed Hashcat commands again.
 
-Hashcat stops after quit (exit `2`), checkpoint (exit `3`), its runtime limit (exit `4`), and finish (exit `5`) pause a campaign when a restore file exists. The wrapper returns `130`, stores Hashcat's raw exit code and interruption history, and stops remaining commands. `--resume` loads an accepted restore file with the same session and attempt. The same stops without a restore file fail the step; a later explicit resume retries that command with a new session using the same registered inputs. Exhaustion (exit `1`) completes a search normally.
+Hashcat stops after quit (exit `2`), checkpoint (exit `3`), its runtime limit (exit `4`), and finish (exit `5`) pause a campaign when a restore file exists. The wrapper returns `130`, stores Hashcat's raw exit code and interruption history, and stops remaining commands. `--resume` loads an accepted restore file with the same session and attempt. Hashcat 8 and newer only print the stored command after `--restore`, so with those versions `--resume` runs the recorded command again with `--restore-position`. When Hashcat does not start, `--resume` stops and keeps the checkpoint. The same stops without a restore file fail the step; a later explicit resume retries that command with a new session using the same registered inputs. Exhaustion (exit `1`) completes a search normally.
 
 Manifest symlinks use the canonical target for sidecar state, locking, and atomic writes; writing through an alias preserves the symlink. Stats exports cannot target the active manifest or anything in its `.state` directory, including symlink and hardlink aliases of state files.
 
@@ -337,7 +337,8 @@ not use the developer configuration or modify repository data.
 
 The [Hashcat Integration workflow](.github/workflows/hashcat-integration.yml) runs
 this check every week, and for pull requests that change the scripts, on a
-GitHub-hosted runner with the Hashcat and CPU driver packages of Ubuntu.
+GitHub-hosted runner with a CPU driver. It uses the Hashcat package of Ubuntu
+(version 6.2.6) and the official release of Hashcat 8.1.0.
 
 To use a GPU, start the workflow by hand and select `self-hosted`. This needs a
 trusted Linux runner with the labels `self-hosted`, `linux`, `x64`, and `hashcat`.

@@ -39,6 +39,11 @@ def stop_with_key(env, key, *args):
     return os.WEXITSTATUS(os.waitpid(pid, 0)[1]), output.decode(errors='replace')
 
 
+def continues(args):
+    """Hashcat 8 and newer continue with --restore-position, older versions with --restore."""
+    return '--restore' in args or '--restore-position' in args
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='hash-cracker-checkpoint-') as directory:
         root = Path(directory)
@@ -55,8 +60,9 @@ def main():
         shim.write_text('''#!/usr/bin/env python3
 import json, os, pathlib, shlex, subprocess, sys
 root = pathlib.Path(os.environ['CHECKPOINT_ROOT'])
-with (root / 'calls').open('a') as stream: stream.write(json.dumps(sys.argv[1:]) + '\\n')
 args = sys.argv[1:]
+if args == ['--help']: os.execv(os.environ['CHECKPOINT_HASHCAT'], [os.environ['CHECKPOINT_HASHCAT'], '--help'])
+with (root / 'calls').open('a') as stream: stream.write(json.dumps(args) + '\\n')
 if '--restore' not in args: args += shlex.split(os.environ.get('CHECKPOINT_ARGS', ''))
 sys.exit(subprocess.run([os.environ['CHECKPOINT_HASHCAT'], *args]).returncode)
 ''')
@@ -116,7 +122,7 @@ sys.exit(subprocess.run([os.environ['CHECKPOINT_HASHCAT'], *args]).returncode)
         assert [item['exit_code'] for item in resumed['interruptions']] == [4, 4]
         assert before == {path: Path(path).read_bytes() for path in before}
         calls = [json.loads(line) for line in (root / 'calls').read_text().splitlines()]
-        assert len(calls) == 2 and '--restore' in calls[1], calls
+        assert len(calls) == 2 and continues(calls[1]), calls
         print('[integration] real Hashcat checkpoint loss failed closed, then restore reused the same session and candidate bytes')
 
         def commands():
@@ -126,7 +132,7 @@ sys.exit(subprocess.run([os.environ['CHECKPOINT_HASHCAT'], *args]).returncode)
             return json.loads(manifest.read_text())
 
         def restores():
-            return ['--restore' in json.loads(line) for line in (root / 'calls').read_text().splitlines()]
+            return [continues(json.loads(line)) for line in (root / 'calls').read_text().splitlines()]
 
         (root / 'calls').unlink()
         env['CHECKPOINT_ARGS'] = ''

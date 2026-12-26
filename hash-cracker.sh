@@ -1005,7 +1005,7 @@ function validate_hashcat_args() {
         fi
         # Hashcat also accepts the start of a long option.
         for option in --session --restore --restore-file-path --restore-disable \
-            --potfile-path --potfile-disable --hash-type --attack-mode --backend-devices \
+            --restore-position --potfile-path --potfile-disable --hash-type --attack-mode --backend-devices \
             --benchmark --speed-only --progress-only --keyspace --total-candidates \
             --left --show --stdout --identify --hash-info --example-hashes \
             --backend-info --help --version; do

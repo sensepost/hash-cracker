@@ -28,6 +28,9 @@
 
 ### Fixed
 
+- `--resume` continues a stopped attack with Hashcat 8 and newer. Before, Hashcat only
+  printed the command, and the campaign recorded the attack as completed without trying the
+  remaining candidates. Run an attack again if you resumed it with Hashcat 8. (#178)
 - The self-test and the jobs refuse a helper program that cannot run on this computer.
   Before, the self-test accepted it, and the job failed later. (#166)
 
