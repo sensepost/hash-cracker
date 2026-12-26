@@ -15,8 +15,8 @@ if ! processor_select_wordlist_mode "$MODE"; then
 fi
 
 # Rules
-source scripts/rules/rules.config
-RULELIST=("$tenKrules" "$fbfull" "$NSAKEYv2" "$fordyv1" "$pantag" "$OUTD" "$techtrip2" "$williamsuper" "$digits3" "$robotmyfavorite")
+source scripts/rules/unique/jobs.config
+RULELIST=("${JOB_3_RULES[@]}")
 
 # Logic
 hashcat_base "$WORDLIST"

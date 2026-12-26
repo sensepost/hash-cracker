@@ -16,7 +16,8 @@ fi
 
 # Rules
 source scripts/rules/rules.config
-RULELIST=("$rule3" "$fbtop" "$toprules2020" "$digits1" "$digits2" "$hob064" "$leetspeak" "$toggles1" "$toggles2" "$OUTD")
+source scripts/rules/unique/jobs.config
+RULELIST=("${JOB_20_RULES[@]}")
 
 # Logic
 hashcat_base "$WORDLIST" -r "$stacking58" -r "$stacking58" "$LOOPBACK"

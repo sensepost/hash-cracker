@@ -10,6 +10,8 @@ import time
 import unittest
 from pathlib import Path
 
+from rule_files import rule_file_count
+
 REPO = Path(__file__).resolve().parents[1]
 
 FAKE_HASHCAT = '''#!/usr/bin/env python3
@@ -137,7 +139,7 @@ class CampaignExecutionTests(unittest.TestCase):
     def check_stop_resume(self, stop, expected_rc, resumable):
         self.env['FIXTURE_STOP'] = stop
         self.plan()
-        self.status('| status: planned | steps: 0/1 completed', 'commands: 0/15',
+        self.status('| status: planned | steps: 0/1 completed', f'commands: 0/{rule_file_count(9)}',
                     f'Start it with: ./hash-cracker.sh --execute {self.manifest}')
         result = self.run_cli('--execute', self.manifest)
         self.assertEqual(result.returncode, expected_rc, result.stdout + result.stderr)
@@ -148,7 +150,7 @@ class CampaignExecutionTests(unittest.TestCase):
             state, details = 'paused', f'command 2: interrupted (exit {stop}), checkpoint available'
         else:
             state, details = 'failed', f'command 2: failed (exit {stop[-1]})'
-        output = self.status(f'| status: {state} | steps: 0/1 completed', 'commands: 1/15', details,
+        output = self.status(f'| status: {state} | steps: 0/1 completed', f'commands: 1/{rule_file_count(9)}', details,
                              'No process is working on this campaign.',
                              f'Continue it with: ./hash-cracker.sh --resume {self.manifest}')
         self.assertEqual(', no checkpoint' in output, stop == 'kill')
@@ -192,7 +194,7 @@ class CampaignExecutionTests(unittest.TestCase):
             self.assertEqual(outcomes[1]['outcome'], 'completed')
             self.assertEqual(outcomes[1]['exit_code'], 1)
             self.assertNotEqual(outcomes[0]['session'], outcomes[1]['session'])
-        output = self.status('| status: completed | steps: 1/1 completed', 'commands: 15/15',
+        output = self.status('| status: completed | steps: 1/1 completed', 'commands: {0}/{0}'.format(rule_file_count(9)),
                              'All steps are completed.')
         self.assertNotIn('command 2:', output)
         self.assertEqual(completed['state'], 'completed')

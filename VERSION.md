@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed
+
+- Jobs `2`, `3`, `4`, `7`, `9`, `16`, `17`, `19`, and `20` try each of their rules once,
+  although many rules are in more than one source file. This saves 26 to 30% of the rules in
+  jobs `3`, `4`, `9`, and `16`, and 11 to 17% in jobs `2`, `7`, `17`, and `19`. The new rule
+  files take 43 MB. (#153)
+
 ## v6.18.1 - Clear Checks
 
 ### Fixed

@@ -393,6 +393,7 @@ When the tool starts successfully, it opens an interactive menu with these optio
 - Option `18` prompts for a URL, output wordlist name, spider depth, and minimum word length.
 - Option `21` prompts for a decimal brute-force length from `1` to `99` and whether increment mode should be enabled; leading zeros are normalized.
 - Option `14` generates fingerprint fragments internally from the potfile. Set `FINGERPRINT_SEGMENT_MAX` to a decimal value from `1` to `64` to tune the fragment length limit; leading zeros are normalized. The default is `8`, producing combinator candidates up to `16` characters.
+- Options `2`, `3`, `4`, `7`, `9`, `16`, `17`, `19`, and `20` try each of their rules once, although many rules are in more than one source file. For this they use the generated files in `scripts/rules/unique/`. With loopback, Hashcat applies only the rules of the current file to passwords that it just found. Run option `9` afterwards to try more rules on those passwords.
 - `--job` mode runs selected options directly without entering the interactive menu.
 - In non-interactive contexts, prompt-dependent jobs (for example `4`, `5`, `8`, `15`, `17`, `18`, `21`, `22`, `23`) fail fast with a clear message.
 
@@ -496,6 +497,7 @@ make test-smoke
 - `make verify-tools` checks ShellCheck `0.10.0` and shfmt `3.8.0`.
 - `make test-smoke` runs non-interactive menu and dry-run smoke checks.
 - `make coverage-python` measures first-party campaign coverage separately from Bash coverage.
+- `python3 scripts/rules/unique.py` writes the rule files in `scripts/rules/unique/` again. Run it after a change to a source rule file or to a `JOB_<ID>_SOURCES` list in `scripts/rules/rules.config`. A test fails when the generated files do not match their sources.
 - CI installs the pinned lint and format tool releases with checksum verification.
 - CI runs the maintainer checks, campaign tests, and separate Bash/Python coverage jobs automatically on pull requests, `master`, and `v*` tags; `workflow_dispatch` is available for a manual rerun.
 

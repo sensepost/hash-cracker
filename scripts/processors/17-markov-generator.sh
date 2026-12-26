@@ -6,8 +6,8 @@ processor_bootstrap
 mkpass_bin="$(markov_helper_path)"
 
 # Rules
-source scripts/rules/rules.config
-RULELIST=("$rule3" "$rockyou30000" "$ORTRTS" "$fbfull" "$pantag" "$OUTD" "$techtrip2" "$TOXICSP" "$passwordpro" "$d3ad0ne" "$d3adhob0" "$generated2" "$toprules2020" "$hob064" "$leetspeak")
+source scripts/rules/unique/jobs.config
+RULELIST=("${JOB_17_RULES[@]}")
 
 # Temporary Files
 tmp=$(dryrun_tempfile markov-1)
