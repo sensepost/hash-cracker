@@ -553,7 +553,7 @@ class CampaignContractTests(unittest.TestCase):
             changed = dict(manifest, release=release)
             self.assertEqual(campaign.other_release_advice(changed, 'v6.10.0 "New"'), "")
 
-    def test_finished_campaign_needs_no_validation(self) -> None:
+    def test_finished_campaign_ignores_programs_but_not_inputs(self) -> None:
         args = self.create_args()
         args.release = 'v6.9.0 "Old"'
         campaign.create_manifest(args)
@@ -566,7 +566,12 @@ class CampaignContractTests(unittest.TestCase):
         manifest["steps"][0]["state"] = "completed"
         manifest["steps"][0]["commands"][0]["state"] = "completed"
         self.manifest.write_text(json.dumps(manifest), encoding="utf-8")
+        self.artifact.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
         campaign.validate_manifest(args)
+
+        self.wordlist.write_text("changed\n", encoding="utf-8")
+        with self.assertRaisesRegex(campaign.CampaignError, "input changed for wordlist"):
+            campaign.validate_manifest(args)
 
     def test_validation_rejects_changed_configuration(self) -> None:
         args = self.create_args()

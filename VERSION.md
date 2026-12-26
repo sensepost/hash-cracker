@@ -17,8 +17,8 @@
   the campaign, and how to go back to it. The status recommended a command that
   could not work, and the error did not explain why. If you go back to a version
   before v6.17.1, pause with Ctrl+C or `c` there, not with `q` or `f`. (#156)
-- `--resume` of a finished campaign no longer fails after an update or a changed
-  input. It deletes files that were left, and reports that nothing remains. (#156)
+- `--resume` of a finished campaign no longer fails after an update. It deletes
+  files that were left, and reports that nothing remains. (#156)
 
 ## v6.17.0 - Campaign Status
 

@@ -540,7 +540,6 @@ os.execv({sys.executable!r}, [{sys.executable!r}, *args])
                     stopped['release'] = 'v6.0.1 "Old Release"'
                 if name == 'changed-input':
                     (self.root / 'words').write_text('changed\n')
-                    stopped['steps'].append(dict(step, id='step-002-job-14', state='pending', pending_cleanup=[]))
                 manifest.write_text(json.dumps(stopped))
                 resumed = self.run_cli('--resume', manifest)
                 output = resumed.stdout + resumed.stderr

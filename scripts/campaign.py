@@ -655,10 +655,8 @@ def list_paths(paths: list[str]) -> str:
     return ", ".join(paths[:3]) + more
 
 
-def validate_manifest(args: argparse.Namespace) -> None:
-    manifest = load_manifest(args.manifest)
-    if incomplete_step(manifest) is None:
-        return
+def validate_programs(manifest: dict, args: argparse.Namespace) -> None:
+    """Refuse to run a plan with another release or other programs."""
     advice = other_release_advice(manifest, args.release)
     if advice:
         raise CampaignError(advice)
@@ -698,6 +696,12 @@ def validate_manifest(args: argparse.Namespace) -> None:
                 f"campaign artifact changed: {list_paths(changed)}; "
                 "undo this change or create a new plan"
             )
+
+
+def validate_manifest(args: argparse.Namespace) -> None:
+    manifest = load_manifest(args.manifest)
+    if incomplete_step(manifest) is not None:
+        validate_programs(manifest, args)
 
     current_paths = {
         "config": args.config,
